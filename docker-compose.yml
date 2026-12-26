@@ -1,0 +1,13 @@
+services:
+  karl-party:
+    build: .
+    image: karl-party
+    container_name: karl-party
+    restart: unless-stopped
+    init: true
+    ports:
+      # Links der Port auf deinem Server, zum Beispiel "8080:3000"
+      - "${KARL_PORT:-3000}:3000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

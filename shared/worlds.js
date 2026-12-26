@@ -1,0 +1,214 @@
+// Weltdefinitionen – wird von Server (Spielregeln) und Client (3D-Darstellung) gemeinsam genutzt.
+//
+// Feldtypen: s Start · b +Taler · r −Taler · e Weltereignis · i Item · k Karl-Feld
+// Punkte sind [x, y, z]; y ist die Höhe. Die Felder werden gleichmäßig auf der Kurve verteilt.
+
+export const WORLDS = [
+  {
+    id: 'garten',
+    name: 'Schrebergarten',
+    tagline: 'Maulwürfe, Gartenzwerge und ein sehr kurzer Rasen.',
+    eventName: 'Maulwurfsloch',
+    eventHint: 'Der Maulwurf zieht dich durch seinen Tunnel zu einem anderen Loch.',
+    ui: { main: '#2f9e44', deep: '#14532d', soft: '#d8f5c8' },
+    sky: ['#58b7f0', '#d9f3c4'],
+    ground: '#74c947', high: '#8fd95a', side: '#9a6238',
+    sea: { color: '#4aa84f', y: -1.5 },
+    path: '#f3dfae',
+    drop: 2.6, noise: 0.25,
+    loop: {
+      pts: [[-11, 0, 5], [-6, 0, 8], [0, 0.3, 6.5], [6, 0.5, 8.5], [11.5, 0.3, 5], [10, 0.8, -1],
+        [12, 1, -6], [6, 1.2, -8.5], [1, 1, -6], [-5, 0.8, -8.5], [-11.5, 0.5, -6], [-9.5, 0, -1]],
+      types: 'sbbiberbkbebrbibebbrbkbebibrbekb',
+    },
+    branches: [
+      { from: [0, 6.5], to: [1, -6], pts: [[0.6, 0.5, 2], [0, 0.7, -2]], types: 'rber', label: 'Trampelpfad' },
+    ],
+  },
+  {
+    id: 'nordsee',
+    name: 'Nordseeinsel',
+    tagline: 'Strandkorb, Leuchtturm – und alle drei Runden kommt die Flut.',
+    eventName: 'Flaschenpost',
+    eventHint: 'Eine Flaschenpost! Darin kann alles Mögliche stecken.',
+    ui: { main: '#0f7fa8', deep: '#0b3c57', soft: '#d3effa' },
+    sky: ['#4fa9dc', '#eaf7f3'],
+    ground: '#f1d391', high: '#a9cf6b', side: '#d9ad63',
+    sea: { color: '#2f97bd', y: -0.42, flood: 0.12 },
+    path: '#fff3cf',
+    drop: 2.4, noise: 0.2,
+    loop: {
+      pts: [[-13, 0.4, 3], [-8, 0.4, 7], [-2, 0.4, 8], [4, 0.5, 6], [8, 0.5, 8.5], [13, 0.6, 5],
+        [13.5, 0.8, -1], [9, 1.2, -5], [3.5, 1.4, -7.5], [-2, 1, -5], [-7, 0.8, -7.5], [-12.5, 0.6, -4]],
+      types: 'sbebbirbkbbebrbibbekbrbibebrbbkb',
+    },
+    branches: [
+      { from: [4, 6], to: [-2, -5], pts: [[2.4, -0.1, 2.4], [-0.6, -0.1, -1.4]], types: 'bib', label: 'Wattweg', tide: true },
+    ],
+  },
+  {
+    id: 'burg',
+    name: 'Burg Karlstein',
+    tagline: 'Abendrot, Katapulte und eine Zugbrücke, die Zoll kostet.',
+    eventName: 'Katapult',
+    eventHint: 'Das Katapult schießt dich irgendwohin. Wohin, weiß keiner.',
+    ui: { main: '#c2410c', deep: '#43206b', soft: '#ffe3cf' },
+    sky: ['#4a3796', '#ffa56b'],
+    ground: '#6d9a4c', high: '#88ab58', side: '#7b6a86',
+    sea: { color: '#3c62a8', y: -1.0 },
+    path: '#d8cfe0',
+    drop: 3.2, noise: 0.3,
+    loop: {
+      pts: [[-12, 0.2, 6], [-6, 0.2, 9], [1, 0.4, 8.5], [8, 0.8, 8], [12.5, 1.2, 3], [11.5, 1.8, -3.5],
+        [6.5, 2.4, -8], [0, 2.8, -9], [-6.5, 2.4, -8], [-11.5, 1.6, -4.5], [-13, 0.8, 1]],
+      types: 'sbibbebrkbbiebbrbkbebribbebrbkbb',
+    },
+    branches: [
+      { from: [1, 8.5], to: [0, -9], pts: [[0.5, 1.4, 4], [0, 2, 0], [0, 2.4, -4.5]], types: 'bibkbb', label: 'Zugbrücke', toll: 5 },
+    ],
+  },
+  {
+    id: 'alpen',
+    name: 'Karlspitze',
+    tagline: 'Oben liegt Schnee. Er bleibt aber nicht oben.',
+    eventName: 'Lawine',
+    eventHint: 'Lawine! Wer weit oben steht, rutscht ins Tal.',
+    ui: { main: '#3565d8', deep: '#1c2f6b', soft: '#e2ecff' },
+    sky: ['#4c97ee', '#f3f8ff'],
+    ground: '#8fc07a', high: '#ffffff', side: '#7e8ba6', snowAt: 1.7,
+    sea: { color: '#4c8f68', y: -1.2 },
+    path: '#e8d6ba',
+    drop: 3.4, noise: 0.35,
+    loop: {
+      pts: [[-12, 0, 7], [-6, 0.2, 9], [1, 0.3, 8], [7, 0.6, 9], [12.5, 1.2, 5], [11, 2.4, -1],
+        [12, 3.8, -6], [6, 5, -8.5], [0, 5.6, -6.5], [-5, 4.4, -8.5], [-11, 2.8, -6.5], [-9, 1.4, -1], [-13, 0.5, 3]],
+      types: 'sbbibbrbkbebibbrebkbibebrbbekbrbib',
+    },
+    branches: [
+      { from: [1, 8], to: [0, -6.5], pts: [[2.5, 2, 3.5], [1.5, 4, -1.5]], types: 'rbir', label: 'Skilift' },
+    ],
+  },
+  {
+    id: 'weltraum',
+    name: 'Karl-Orbit',
+    tagline: 'Schwebende Felder und Wurmlöcher ohne Manieren.',
+    eventName: 'Wurmloch',
+    eventHint: 'Das Wurmloch tauscht dich mit jemand anderem.',
+    ui: { main: '#7c3aed', deep: '#1d1050', soft: '#e9dfff' },
+    sky: ['#140a3d', '#5b2a9c'],
+    ground: null, side: '#5b4a9e',
+    path: '#8ff0e4',
+    loop: {
+      pts: [[-12, 0, 5], [-7, 1, 8.5], [-1, 2, 7], [3, 1, 3.5], [8, 0, 6.5], [13, 1, 4],
+        [12, 2.2, -3], [7, 3, -7.5], [2, 2, -4], [-3, 1, -8], [-9, 2, -8], [-13, 1, -2]],
+      types: 'sbbebibrbbkebbibrbekbbirbebbkbrb',
+    },
+    branches: [
+      { from: [3, 3.5], to: [2, -4], pts: [[2.2, 2.6, 0]], types: 'er', label: 'Sternenbrücke' },
+    ],
+  },
+];
+
+export const worldById = (id) => WORLDS.find((w) => w.id === id) || WORLDS[0];
+
+// ---------- Kurven ----------
+
+function catmull(p0, p1, p2, p3, t) {
+  const t2 = t * t, t3 = t2 * t;
+  return p1.map((_, i) => 0.5 * ((2 * p1[i]) + (-p0[i] + p2[i]) * t
+    + (2 * p0[i] - 5 * p1[i] + 4 * p2[i] - p3[i]) * t2
+    + (-p0[i] + 3 * p1[i] - 3 * p2[i] + p3[i]) * t3));
+}
+
+/** Tastet eine Catmull-Rom-Kurve fein ab. */
+export function sampleCurve(pts, closed, per = 24) {
+  const n = pts.length, out = [];
+  const at = (i) => (closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]);
+  const segs = closed ? n : n - 1;
+  for (let i = 0; i < segs; i++) {
+    for (let k = 0; k < per; k++) out.push(catmull(at(i - 1), at(i), at(i + 1), at(i + 2), k / per));
+  }
+  out.push([...(closed ? out[0] : pts[n - 1])]);
+  return out;
+}
+
+/** Verteilt `count + 1` Punkte (inkl. beider Enden) nach Bogenlänge. */
+function spread(samples, count) {
+  const len = [0];
+  for (let i = 1; i < samples.length; i++) {
+    const a = samples[i - 1], b = samples[i];
+    len.push(len[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]));
+  }
+  const total = len[len.length - 1], out = [];
+  let j = 1;
+  for (let i = 0; i <= count; i++) {
+    const want = (total * i) / count;
+    while (j < len.length - 1 && len[j] < want) j++;
+    const f = (want - len[j - 1]) / (len[j] - len[j - 1] || 1);
+    out.push(samples[j - 1].map((v, k) => v + (samples[j][k] - v) * f));
+  }
+  return out;
+}
+
+const TYPE = { s: 'start', b: 'plus', r: 'minus', e: 'event', i: 'item', k: 'karl' };
+const cache = new Map();
+
+/**
+ * Baut den Spielplan-Graphen.
+ * nodes: [{id,x,y,z,type,next:[id],branch}] – `branch` ist der Index der Abzweigung oder −1.
+ */
+export function buildBoard(worldId) {
+  if (cache.has(worldId)) return cache.get(worldId);
+  const w = worldById(worldId);
+  const nodes = [];
+  const n = w.loop.types.length;
+  const pos = spread(sampleCurve(w.loop.pts, true), n);
+  for (let i = 0; i < n; i++) {
+    const [x, y, z] = pos[i];
+    nodes.push({ id: i, x, y, z, type: TYPE[w.loop.types[i]], next: [(i + 1) % n], branch: -1 });
+  }
+  const nearest = ([x, z]) => {
+    let best = 0, bd = Infinity;
+    for (let i = 0; i < n; i++) {
+      const d = Math.hypot(nodes[i].x - x, nodes[i].z - z);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  };
+  const curves = [sampleCurve(w.loop.pts, true)];
+  w.branches.forEach((b, bi) => {
+    const from = nodes[nearest(b.from)], to = nodes[nearest(b.to)];
+    const curve = sampleCurve([[from.x, from.y, from.z], ...b.pts, [to.x, to.y, to.z]], false);
+    curves.push(curve);
+    const bp = spread(curve, b.types.length + 1);
+    let prev = from;
+    for (let k = 0; k < b.types.length; k++) {
+      const [x, y, z] = bp[k + 1];
+      const node = { id: nodes.length, x, y, z, type: TYPE[b.types[k]], next: [], branch: bi };
+      nodes.push(node);
+      prev.next.push(node.id);
+      prev = node;
+    }
+    prev.next.push(to.id);
+  });
+  const board = { world: w, nodes, curves, loopLength: n };
+  cache.set(worldId, board);
+  return board;
+}
+
+/** Kürzeste Schrittzahl von a nach b (für Hinweise und Bots). */
+export function distance(board, a, b) {
+  if (a === b) return 0;
+  const seen = new Set([a]);
+  let front = [a], d = 0;
+  while (front.length) {
+    d++;
+    const nx = [];
+    for (const id of front) for (const t of board.nodes[id].next) {
+      if (t === b) return d;
+      if (!seen.has(t)) { seen.add(t); nx.push(t); }
+    }
+    front = nx;
+  }
+  return Infinity;
+}

@@ -1,0 +1,130 @@
+# Karl Party
+
+Ein Party-Brettspiel für den Browser. Jeder spielt auf dem eigenen Handy, ohne App und ohne Konto. Ihr würfelt euch über ein 3D-Spielbrett, kauft bei Karl Kronen und tretet nach jeder Runde in einem Minispiel an.
+
+- 2 bis 8 Mitspieler, freie Plätze übernimmt auf Wunsch der Computer
+- 5 Welten mit eigenem Spielbrett und eigenen Ereignissen
+- 14 Minispiele: 4 gibt es überall, 2 nur in der jeweiligen Welt
+- Spielfiguren mit euren Fotos: Selfie, Bild aus der Galerie oder gezeichnetes Gesicht
+- Zuschauer-Ansicht für den Fernseher
+
+![Startseite, Spielbrett, Minispiel und Siegerehrung](docs/screenshots.png)
+
+## Auf dem eigenen Server starten
+
+Du brauchst Docker mit dem Compose-Plugin.
+
+```bash
+git clone https://github.com/tomi-w80/Karl.party.git
+cd Karl.party
+docker compose up -d --build
+```
+
+Das Spiel läuft dann auf `http://DEIN-SERVER:3000`. Einen anderen Port wählst du so:
+
+```bash
+KARL_PORT=8080 docker compose up -d --build
+```
+
+Aktualisieren:
+
+```bash
+git pull && docker compose up -d --build
+```
+
+### Hinter einem Reverse Proxy
+
+Für eine eigene Adresse mit HTTPS leitest du sie auf Port 3000 weiter. Der Proxy muss **WebSockets** durchlassen, sonst bleibt das Spiel auf der Startseite stehen.
+
+Caddy (kann WebSockets von allein):
+
+```
+party.example.de {
+    reverse_proxy localhost:3000
+}
+```
+
+nginx:
+
+```nginx
+location / {
+    proxy_pass http://localhost:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_read_timeout 1h;
+}
+```
+
+Im Nginx Proxy Manager schaltest du beim Host „Websockets Support“ ein.
+
+Selfies funktionieren auch ohne HTTPS, weil das Handy seine eigene Kamera-App öffnet. Mit HTTPS bleibt zusätzlich der Bildschirm während der Partie an.
+
+### Einstellungen
+
+| Variable | Standard | Bedeutung |
+| --- | --- | --- |
+| `KARL_PORT` | `3000` | Port auf dem Server (nur Docker Compose) |
+| `PORT` | `3000` | Port, auf dem der Node-Server lauscht |
+| `MAX_ROOMS` | `100` | So viele Räume dürfen gleichzeitig offen sein |
+
+## So wird gespielt
+
+1. Einer öffnet einen Raum. Die anderen scannen den QR-Code oder geben den vierstelligen Code ein.
+2. Wer den Raum geöffnet hat, sucht Welt und Rundenzahl aus und startet.
+3. Reihum wird gewürfelt. Wer an Karl vorbeikommt, kann für 20 Taler eine Krone kaufen. Danach zieht Karl um.
+4. Nach jeder Runde folgt ein Minispiel. Gute Plätze bringen Taler.
+5. Am Ende vergibt Karl drei Ehrenkronen. Die meisten Kronen gewinnen, bei Gleichstand zählen die Taler.
+
+**Fotos tauschen:** Tippe in der Lobby auf dein Gesicht oder während der Partie auf deine Anzeige oben. Wer den Raum leitet, kann auch die Bilder der anderen ändern, auch die der Computergegner.
+
+**Fernseher:** Öffne `http://DEIN-SERVER:3000/CODE?tv` (mit eurem Raumcode), um nur zuzuschauen.
+
+**Funkloch:** Verbindung weg oder Seite neu geladen? Das Spiel bringt dich an deinen Platz zurück. So lange spielt der Computer für dich.
+
+## Welten
+
+| Welt | Besonderheit | Eigene Minispiele |
+| --- | --- | --- |
+| Schrebergarten | Der Maulwurf zieht dich zu einem anderen Loch | Rasen mähen, Maulwurfalarm |
+| Nordseeinsel | Alle drei Runden sperrt die Flut den Wattweg, dazu Flaschenpost | Krabbenrennen, Sandbank gesucht |
+| Burg Karlstein | Katapult, und die Zugbrücke kostet Zoll | Kanonenhagel, Turmbau |
+| Karlspitze | Eine Lawine spült alle ins Tal, die weit oben stehen | Schollenschubsen, Riesenslalom |
+| Karl-Orbit | Das Wurmloch tauscht dich mit jemand anderem | Raketenflug, Funkspruch |
+
+Überall dabei: Talerregen, Heiße Kartoffel, Fahndung und Punktlandung.
+
+## Datenschutz
+
+Räume, Namen und Fotos liegen nur im Arbeitsspeicher des Servers. Sind alle weg, werden sie nach 15 Minuten gelöscht, ein Neustart löscht sie sofort. Name und Foto merkt sich zusätzlich das eigene Handy fürs nächste Mal. Es gibt keine Datenbank, kein Tracking und keine Anfragen an fremde Server.
+
+Ein Neustart des Containers beendet deshalb auch laufende Partien.
+
+## Entwickeln
+
+Node.js 20 oder neuer, kein Build-Schritt:
+
+```bash
+npm install
+npm run dev     # http://localhost:3000, startet bei Änderungen am Server neu
+npm test
+```
+
+Ein bestimmtes Minispiel nach jeder Runde: `KARL_MINIGAME=slalom npm run dev`
+
+```
+server/   HTTP und WebSocket (index.js), Spielablauf (room.js), Echtzeit-Minispiele (arena.js)
+shared/   Welten (worlds.js) und Spielregeln (rules.js), von Server und Browser genutzt
+public/   Oberfläche: 3D-Brett (board3d.js), Arena (arena3d.js), Solo-Minispiele (games.js)
+test/     Automatische Tests
+```
+
+- **Neue Welt:** Eintrag in `shared/worlds.js`, Dekoration in `public/js/props.js`, Ereignis in `event()` in `server/room.js`, Musik in `public/js/sound.js`.
+- **Neues Solo-Minispiel:** Eintrag in `MINIGAMES` in `shared/rules.js`, Spiel in `public/js/games.js`, Bild in `gameArt` in `public/js/art.js`, Computergegner in `botSolo()` in `server/room.js`.
+
+## Lizenz
+
+GPL-3.0, siehe [LICENSE](LICENSE). Genutzt werden [three.js](https://threejs.org), [ws](https://github.com/websockets/ws) und [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (alle MIT) sowie die Schriften Chango und Rubik (SIL Open Font License).
+
+Karl Party ist ein eigenständiges Projekt mit eigenen Figuren, Welten und Klängen und steht in keiner Verbindung zu Nintendo.
