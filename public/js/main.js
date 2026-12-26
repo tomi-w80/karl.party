@@ -96,7 +96,7 @@ function inset() {
   requestAnimationFrame(() => {
     const wide = innerWidth > 820, panel = $('.panel', screen);
     if (panel && wide) return stage.setInset(0, 0, panel.getBoundingClientRect().right);
-    stage.setInset(hud.hidden ? 0 : hud.offsetHeight, panel ? Math.max(0, innerHeight - panel.getBoundingClientRect().top) : !dock.hidden ? dock.offsetHeight : S?.phase === 'mgPlay' && !wide ? 84 : 0);
+    stage.setInset(!hud.hidden ? hud.offsetHeight : $('.champ')?.getBoundingClientRect().bottom ?? 0, panel ? Math.max(0, innerHeight - panel.getBoundingClientRect().top) : !dock.hidden ? dock.offsetHeight : S?.phase === 'mgPlay' && !wide ? 84 : 0);
   });
 }
 new ResizeObserver(inset).observe(hud); new ResizeObserver(inset).observe(dock); addEventListener('resize', inset);
