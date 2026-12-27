@@ -57,7 +57,7 @@ export const ITEMS = {
   pilz: { name: 'Pilz', text: '3 Felder weiter als gewürfelt.', price: 5, w: 16, bonus: 3 },
   goldpilz: { name: 'Goldener Pilz', text: '5 Felder weiter als gewürfelt.', price: 10, w: 8, bonus: 5 },
   doppel: { name: 'Doppelwürfel', text: 'Du würfelst zweimal.', price: 8, w: 14, dice: 2 },
-  dreifach: { name: 'Dreifachwürfel', text: 'Du würfelst dreimal.', price: 15, w: 5, dice: 3 },
+  dreifach: { name: 'Dreifach­würfel', text: 'Du würfelst dreimal.', price: 15, w: 5, dice: 3 },
   tausch: { name: 'Warp-Item', text: 'Du tauschst den Platz mit jemandem deiner Wahl.', price: 12, w: 7, target: true },
   express: { name: 'Goldene Röhre', text: 'Bringt dich ein Feld vor die Krone.', price: 25, w: 2 },
   wunsch: { name: 'Wunschwürfel', text: 'Du suchst dir eine Zahl von 1 bis 10 aus.', price: 15, w: 5 },

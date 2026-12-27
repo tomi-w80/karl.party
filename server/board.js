@@ -295,15 +295,14 @@ export const boardFlow = {
     await this.putItem(p, item);
   },
   async putItem(p, item) {
-    p.items.push(item);
     this.ev('item', { pid: p.id, item });
     this.say(`${p.name} bekommt: ${ITEMS[item].name}.`);
-    if (p.items.length > RULES.maxItems) {
-      const all = [...p.items];
+    if (p.items.length >= RULES.maxItems) {
+      const all = [...p.items, item]; // in der Tasche liegen auch währenddessen nie mehr als drei
       const i = await this.ask(p, 'drop', { items: all }, 15000, () => (p.bot ? botDrop(this, all) : all.length - 1));
-      p.items.splice(i, 1);
+      p.items = all.filter((_, k) => k !== i);
       this.say(`${p.name} gibt ab: ${ITEMS[all[i]].name}.`);
-    }
+    } else p.items.push(item);
     this.sync();
     await this.sleep(1500);
   },

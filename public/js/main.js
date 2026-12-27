@@ -613,7 +613,7 @@ function final() {
 
 /** Neuer Erfolg: kleine Karte von oben, nacheinander. */
 let erfolgT = 0;
-onErfolg((e) => { const at = Math.max(Date.now() + 700, erfolgT); erfolgT = at + 3400; later(at - Date.now(), () => { const el = h('div.erfolg', { role: 'status' }, h('i', { html: icon.pokal }), h('span', null, h('b', null, `Erfolg: ${e.name}`), e.text)); document.body.append(el); sfx('glueck'); later(3200, () => el.remove()); }); });
+onErfolg((e) => { const at = Math.max(Date.now() + (S?.phase === 'final' ? 4200 : 700), erfolgT); erfolgT = at + 3400; later(at - Date.now(), () => { const el = h('div.erfolg', { role: 'status' }, h('i', { html: icon.pokal }), h('span', null, h('b', null, `Erfolg: ${e.name}`), e.text)); document.body.append(el); sfx('glueck'); later(3200, () => el.remove()); }); });
 
 // ---------- Eingaben ----------
 addEventListener('pointerdown', unlock, { capture: true });
