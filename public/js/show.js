@@ -14,7 +14,7 @@ function slowing(total, ms, alive, step) {
 
 /** Walze mit senkrecht laufenden Bildern. Das letzte Bild gewinnt. */
 function reel(items, ms, cls = '') {
-  const strip = h('div.walze-band', null, items.map((x) => h('div', null, x))), el = h(`div.walze${cls}`, null, strip);
+  const strip = h('div.walze-band', { style: { '--n': items.length } }, items.map((x) => h('div', null, x))), el = h(`div.walze${cls}`, null, strip);
   requestAnimationFrame(() => requestAnimationFrame(() => { strip.style.transition = `transform ${ms}ms cubic-bezier(.12, .55, .12, 1)`; strip.style.transform = `translateY(-${((items.length - 1) / items.length) * 100}%)`; }));
   return el;
 }

@@ -109,7 +109,7 @@ def saeule():
 
 
 def meteor():
-    seed(313); m = Modell(); m.stein((0, 0, 0), (0.5, 0.48, 0.46), 'fels', '#7d655c', 3); m.ball((0, 0, 0), 0.4, 'leuchtet', '#f23c0c', 2); return m.fertig(0.3, 0.4, False)
+    seed(313); m = Modell(); m.stein((0, 0, 0), (0.5, 0.48, 0.46), 'fels', '#7d655c', 3); m.ball((0, 0, 0), 0.4, 'leuchtet', '#9a1800', 2); return m.fertig(0.3, 0.4, False)
 
 
 def beutel():
@@ -132,4 +132,5 @@ def tor():
 
 def arena():
     a, b = rasenmaeher(); c, d = truhe(); e, f = alien(); out = {'karotte': karotte(), 'goldkarotte': karotte(True), 'huegel': huegel(), 'hase': hase(), 'goldhase': hase(True), 'korb': korb(), 'maeher': a, 'maeher_teile': b, 'ritter': ritter(), 'ritter2': ritter(True), 'alien': e, 'alien_gesicht': f, 'wache': wache(), 'truhe': c, 'deckel': d, 'kiste': kiste(), 'hecke': hecke(), 'saeule': saeule(), 'meteor': meteor(), 'beutel': beutel(), 'kristall': kristall(), 'tor': tor()}
-    out.update(obst()); return out
+    from dino import nest; from modelle import steine
+    out.update(obst()); out.update(ei=nest(True), nest=nest(eier=False), fels=steine(331, '#9b9488')); return out

@@ -101,7 +101,7 @@ function showBoard(worldId, code) {
 }
 function inset() {
   requestAnimationFrame(() => {
-    const wide = innerWidth > 820, panel = $('.panel', screen);
+    const wide = innerWidth > 820, panel = $('.panel', screen); document.body.style.setProperty('--hud', `${hud.offsetHeight}px`);
     if (panel && wide) return stage.setInset(0, 0, panel.getBoundingClientRect().right);
     stage.setInset(!hud.hidden ? hud.offsetHeight : $('.champ')?.getBoundingClientRect().bottom ?? 0, panel ? Math.max(0, innerHeight - panel.getBoundingClientRect().top) : !dock.hidden ? dock.offsetHeight : S?.phase === 'mgPlay' && !wide ? 84 : 0);
   });
@@ -471,17 +471,19 @@ function startArena(cur, id) {
     if (snd && (!NUR_ICH.has(e.e) || mine || (g.unit === 'zug' && mg.teams[e.p] === mg.teams[me]))) sfx(snd);
     const buzz = (n) => navigator.vibrate?.(n), plus = (t, who = me) => flyText(who, t, 'plus'), minus = (t) => flyText(me, t, 'minus');
     if (e.p === me) {
-      if (['coin', 'ram', 'got', 'gem', 'bust'].includes(e.e) && e.v) plus(`+${e.v}`);
+      if (['coin', 'ram', 'got'].includes(e.e) && e.v) plus(`+${e.v}`);
+      if (e.e === 'gem') plus('+1');
+      if (e.e === 'ping') note(420 + e.v * 640, 0.06);
       if (e.e === 'hit') { minus('−3'); buzz(120); }
       if (e.e === 'catch') { minus(`−${e.v ?? 5}`); buzz(140); }
       if (e.e === 'zap') { minus('−1'); buzz(90); }
       if (e.e === 'spill') { minus('Hoppla!'); buzz(90); }
       if (e.e === 'slip') minus('Zu früh!');
-      if (e.e === 'pull') { plus(e.v >= 2 ? 'Perfekt!' : 'Hau ruck!'); buzz(25); }
+      if (e.e === 'pull') { plus(e.v > 1 ? 'Perfekt!' : 'Hau ruck!'); buzz(25); }
       if (e.e === 'steal') plus('Deine Krone!');
       if (e.e === 'trap') { minus('Falle!'); buzz(120); }
       if (e.e === 'home') plus('Geschafft!');
-      if (e.e === 'dig' && !e.v) minus('Nichts');
+      if (e.e === 'dig') minus('Nichts');
       if (e.e === 'caught') plus('+1', e.q);
       if (e.e === 'wet') plus('+1');
       if (e.e === 'pass') buzz(80);
@@ -504,7 +506,7 @@ function startArena(cur, id) {
     if (!st && unit && team) { const [r, b] = ['rot', 'blau'].map((k) => view.pawns.filter((w) => mg.teams[w.id] === k)), even = r.length === b.length && ['taler', 'punkte'].includes(g.unit), f = (l) => (even ? String(l.reduce((a, w) => a + w.score, 0)) : unit(Math.round(avg(l) * 10) / 10)).replace('.', ','); st = { teams: [f(r), f(b)] }; }
     if (!st && unit && mg.mode === 'c') { const n = view.pawns.reduce((a, w) => a + w.score, 0); st = { text: `Zusammen ${unit(Math.round(n * 10) / 10)} von ${unit(mg.goal)}`, p: n / mg.goal }; }
     const k = JSON.stringify(st ?? null), box = $('#lage');
-    if (box && (k !== shown || !box.firstChild)) { shown = k; box.replaceChildren(...(!st ? [] : st.teams ? [h('span.stand', null, h('b.rot', null, st.teams[0]), h('b.blau', null, st.teams[1]))] : [h('span.lage', { style: { '--p': `${Math.min(1, Math.max(0, st.p ?? 0)) * 100}%`, ...(st.c && { '--l': st.c }) } }, st.text)])); }
+    if (box && (k !== shown || !box.firstChild)) { shown = k; box.replaceChildren(...(!st ? [] : st.teams ? [h('span.stand', null, h('b.rot', null, st.teams[0]), h('b.blau', null, st.teams[1])), st.text && h('span.lage', null, st.text)] : [h('span.lage', { style: { '--p': `${Math.min(1, Math.max(0, st.p ?? 0)) * 100}%`, ...(st.c && { '--l': st.c }) } }, st.text)])); }
     const mine = view.pawns.find((w) => w.id === me), d = $('#dash');
     if (d && mine) { d.classList.toggle('wait', mine.cool > 0); d.disabled = !mine.alive; }
   };

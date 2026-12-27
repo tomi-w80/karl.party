@@ -40,7 +40,7 @@ function bulbs(scene, runs, colors = ['#ffd98a', '#ff8f7a', '#ffe9b8', '#8fd0ff'
   m.computeBoundingSphere(); scene.add(m); return m;
 }
 /** Weicher Lichtschein als Textur. */
-function glowMap() {
+export function glowMap() {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
 }

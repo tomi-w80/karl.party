@@ -56,7 +56,8 @@ export const Beiwerk = {
   tickDice(dt) {
     const q = new THREE.Quaternion(), tilt = new THREE.Quaternion();
     for (const d of this.dieList ?? []) {
-      const before = d.t; d.t += dt; if (d.t < 0) continue;
+      const before = d.t; d.t += Math.max(dt, Math.min(this.raw ?? 0, 0.4)); // auch auf langsamen Handys im Takt mit der Zahl
+      if (d.t < 0) continue;
       d.m.visible = true; let h, t = d.t;
       if (t < FALL) h = 13 * (1 - (t / FALL) ** 2); else if ((t -= FALL) < B1) h = 6.2 * (t / B1) * (1 - t / B1); else if ((t -= B1) < B2) h = 1.6 * (t / B2) * (1 - t / B2); else h = 0;
       const p = Math.min(1, d.t / LAND), e = smooth(LAND + 0.05, LAND + 0.4, d.t);

@@ -1,11 +1,12 @@
 // Darstellung der Echtzeit-Minispiele und des Siegerpodests.
 import * as THREE from '/vendor/three.module.js';
 import { worldById } from '/shared/worlds.js';
-import { colorHex, BEAM } from '/shared/rules.js';
+import { colorHex, BEAM, TEAMS } from '/shared/rules.js';
 import { geo, part, model, prop, crowd, sky, lights, disposeScene, Pawn, Burst, calm } from './stage.js';
 import { shade } from './art.js';
 import { surroundings, nebula, seaMat, iceMat, floorMat, darkMat, dress, worldMat, windMat, LAYER } from './shaders.js';
-import { ready } from './models.js';
+import { ready, load } from './models.js';
+import { NEU, tickThings, obstacles } from './arena-neu.js';
 
 const HW = 5, HH = 7.6, GW = 20, GH = 30;
 // Boden und Rahmen je Spiel: Farbe, Lage im Materialstapel, Maßstab
@@ -15,16 +16,19 @@ const LOOK = {
 };
 
 export class Arena3D {
-  constructor(mode, players, code, me, worldId, cb) {
+  constructor(mode, players, code, me, worldId, cb, { mode: play = 'f', teams = null } = {}) {
+    const N = this.neu = NEU[mode]; this.teams = ['t', 'o'].includes(play) ? teams : null; this.things = new Map(); this.flying = [];
     this.mode = mode; this.me = me; this.cb = cb; this.players = players;
     const w = worldById(worldId), s = this.scene = new THREE.Scene();
     s.background = sky(...w.sky);
     this.camera = new THREE.PerspectiveCamera(36, 1, 2, 330);
-    lights(s, w.ground || !['schubsen', 'sandbank'].includes(mode) ? (mode === 'lichtaus' ? { ...w, dusk: 0.62, sun: [w.sun[0], 1.5] } : w) : worldById('nordsee'), 11); this.ready = ready(worldId);
+    lights(s, w.ground || !['schubsen', 'sandbank'].includes(mode) ? (mode === 'lichtaus' ? { ...w, dusk: 0.62, sun: [w.sun[0], 1.5] } : w) : worldById('nordsee'), 11); this.ready = Promise.all([ready(worldId), N && load('arena'), mode === 'lava' && load('dino')]);
     this.pawns = players.map((p) => {
-      const pw = new Pawn(p, code, { mower: mode === 'rasenmaehen', scooter: mode === 'autoscooter' });
+      const pw = new Pawn(p, code, { mower: ['rasenmaehen', 'maeherrennen'].includes(mode), scooter: mode === 'autoscooter' });
       pw.x = pw.z = pw.vx = pw.vz = 0; pw.alive = true; pw.hop = 0;
       pw.ring.visible = p.id === me; pw.ring.material.color.set('#fff');
+      const team = this.teams?.[p.id];
+      if (team) { const r = new THREE.Mesh(new THREE.RingGeometry(0.74, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: TEAMS[team].hex, transparent: true, opacity: 0.92, depthWrite: false })); r.position.y = 0.045; r.renderOrder = 2; pw.root.add(r); }
       s.add(pw.root); return pw;
     });
     this.burst = new Burst(s);
@@ -33,7 +37,7 @@ export class Arena3D {
   }
 
   floor(mode, w) {
-    const s = this.scene, L = LOOK[mode];
+    const s = this.scene, N = this.neu;
     if (mode === 'schubsen') {
       this.sea = new THREE.Mesh(new THREE.CircleGeometry(120, 40).rotateX(-Math.PI / 2), seaMat('water', ['#4fa6b4', '#0b3a5c', '#f2f8fb'], '#a9c8dc', { floes: 1 })); this.sea.position.y = -0.9; s.add(this.sea);
       this.ice = new THREE.Mesh(new THREE.LatheGeometry([[0, -1.3], [0.9, -1.3], [0.955, -0.9], [0.965, -0.35], [1, -0.16], [0.996, -0.03], [0.985, 0], [0, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 72), iceMat(this.iceRad = { value: 5 })); this.ice.receiveShadow = true; s.add(this.ice);
@@ -51,8 +55,9 @@ export class Arena3D {
       this.blades = crowd('garten/gras', Array.from({ length: GW * GH }, () => ({ x: 0, y: 0, z: 0 })), { shadow: false, material: windMat });
       this.dummy = new THREE.Object3D(); for (let i = 0; i < GW * GH; i++) this.blade(i, 1); this.blades.frustumCulled = false; s.add(this.blades);
     } else if (mode === 'sandbank') return this.shallows(w);
-    const [color, layer, scale, frame] = LOOK[mode];
-    if (mode !== 'rasenmaehen') { const f = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2 + 0.4, HH * 2 + 0.4).rotateX(-Math.PI / 2), floorMat({ color }, layer, scale)); f.receiveShadow = true; f.position.y = 0.01; s.add(f); }
+    const [color, layer, scale, frame] = N?.look ?? LOOK[mode];
+    if (mode !== 'rasenmaehen' && color) { const f = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2 + 0.4, HH * 2 + 0.4).rotateX(-Math.PI / 2), floorMat({ color }, layer, scale)); f.receiveShadow = true; f.position.y = N?.tief ?? 0.01; s.add(f); }
+    N?.build?.(this, w);
     s.add(prop(frame.includes('/') ? frame : `allgemein/rahmen_${frame}`));
     if (mode === 'autoscooter') for (const [x, z, c] of [[-3.5, -5, '#ff6fa0'], [3.5, 5, '#6fb4ff']]) { const l = new THREE.PointLight(c, 30, 12); l.position.set(x, 3.4, z); s.add(l); }
     if (w.ground) { const m = surroundings(w); m.position.y = -1.1; s.add(m); } else s.add(nebula());
@@ -100,6 +105,7 @@ export class Arena3D {
       w.alive = alive; w.stun = !!(d[4] & 2); w.dash = !!(d[4] & 4); w.score = d[5]; w.cool = d[6];
       if (first) { w.x = w.sx; w.z = w.sz; }
     });
+    if (this.neu) { obstacles(this, m); this.neu.data?.(this, m); for (const e of m.ev || []) this.event(e); return; }
     if (m.h !== undefined) { this.holder = this.pawns.findIndex((w) => w.id === m.h); this.fuse = m.f; }
     if (m.g) m.g.forEach((v, i) => { if (v !== this.grid[i]) { this.grid[i] = v; this.cell(i); this.blade(i, v < 0 ? 1 : 0); } });
     if (m.gd) for (let k = 0; k < m.gd.length; k += 2) { const i = m.gd[k]; this.grid[i] = m.gd[k + 1]; this.cell(i); this.blade(i, 0); }
@@ -122,8 +128,10 @@ export class Arena3D {
     if (e.e === 'caught') { const q = this.pawns.find((o) => o.id === e.q); if (q) { this.burst.fire(q.x, 1.6, q.z, { n: 14, colors: ['#ffc21a', '#fff', '#ffe9a8'], v: 3.5, up: 4, size: 0.15, life: 0.6 }); this.burst.wave(q.x, 0.1, q.z, 1.4, '#ffe3a1'); } }
     if (e.e === 'pass' && w) this.burst.wave(w.x, 0.08, w.z, 1.6, '#ff7a1a');
     if (e.e === 'out' && w) { w.how = e.how; w.out = 0; }
-    this.cb(e, w);
+    this.neu?.event?.(this, e, w); this.cb(e, w);
   }
+  /** Zeile unter der Anzeige: { text, p, c } oder { teams }. */
+  status() { return this.neu?.status?.(this) ?? null; }
   setBanks(m) {
     const key = JSON.stringify(m.b);
     if (key !== this.bk) {
@@ -183,19 +191,20 @@ export class Arena3D {
         const sp = Math.hypot(w.vx, w.vz);
         w.hop += dt * sp * 3.2;
         const car = !!w.cart;
-        const y = this.wave ? this.standing(w) : calm || car ? 0 : Math.abs(Math.sin(w.hop)) * Math.min(0.28, sp * 0.07);
+        const y = this.neu?.lift?.(this, w, i) ?? (this.wave ? this.standing(w) : calm || car ? 0 : Math.abs(Math.sin(w.hop)) * Math.min(0.28, sp * 0.07));
         r.position.set(w.x, y, w.z);
         if (car && sp > 0.3) { const a = Math.atan2(w.vx, w.vz); let d = a - w.cart.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); w.cart.rotation.y += d * Math.min(1, dt * 12); }
         w.body.rotation.z = w.stun ? Math.sin(t * 28) * 0.35 : car ? 0 : -w.vx * 0.045;
         w.body.scale.y = w.dash ? 0.85 : 1;
       } else if (w.out !== undefined && w.root.visible) {
         w.out += dt;
-        if (w.how === 'boom') { r.position.y += dt * 13; w.body.rotation.z += dt * 14; r.scale.setScalar(Math.max(0.01, 1 - w.out * 0.7)); } else if (w.how === 'wave') { r.position.x += dt * 7; r.position.y = Math.sin(w.out * 6) * 0.3; w.body.rotation.z -= dt * 5; r.scale.setScalar(Math.max(0.01, 1 - w.out * 0.6)); } else { r.position.x += w.vx * dt; r.position.z += w.vz * dt; r.position.y -= w.out * dt * 14; if (r.position.y < -1.5 && !w.splash) { w.splash = true; this.burst.fire(r.position.x, -1.4, r.position.z, { n: 22, colors: ['#8fdcf2', '#fff'], v: 3, up: 8, size: 0.24, life: 0.9 }); } }
+        if (w.how === 'boom') { r.position.y += dt * 13; w.body.rotation.z += dt * 14; r.scale.setScalar(Math.max(0.01, 1 - w.out * 0.7)); } else if (w.how === 'wave') { r.position.x += dt * 7; r.position.y = Math.sin(w.out * 6) * 0.3; w.body.rotation.z -= dt * 5; r.scale.setScalar(Math.max(0.01, 1 - w.out * 0.6)); } else { r.position.x += w.vx * dt; r.position.z += w.vz * dt; r.position.y -= w.out * dt * 14; if (r.position.y < -1.5 && !w.splash) { w.splash = true; this.burst.fire(r.position.x, -1.4, r.position.z, { n: 22, colors: this.spritz ?? ['#8fdcf2', '#fff'], v: 3, up: 8, size: 0.24, life: 0.9 }); } }
         if (w.out > 1.4) w.root.visible = false;
       }
       w.tick(t, this.camera);
       if (i === this.holder && this.potato) { this.potato.position.set(w.x, 2.75 + Math.sin(t * 12) * 0.06, w.z - 0.55); this.hot.position.set(w.x, 0.04, w.z); const s = 1 + (1 - this.fuse) * 0.6 + Math.sin(t * (8 + (1 - this.fuse) * 26)) * 0.14; this.potato.scale.setScalar(s); this.hot.scale.setScalar(0.9 + s * 0.15); }
     });
+    if (this.neu) { this.neu.tick?.(this, dt, t); tickThings(this, dt, t); }
     if (this.dark) this.shine(dt, t);
     if (this.potato) this.potato.visible = this.hot.visible = this.holder >= 0;
     for (const o of this.items.values()) {
@@ -232,32 +241,37 @@ export class Arena3D {
   dispose() { for (const w of this.pawns) w.dispose(); disposeScene(this.scene); }
 }
 
-/** Siegerehrung */
+/**
+ * Siegerehrung. Einzeln: Treppchen für die ersten drei. Team und gemeinsam: Bühne für alle Gewinner.
+ * win: Gewinner · coins: es regnet Taler · gross: Ende der Partie, mit Feuerwerk
+ */
 export class Podium3D {
-  constructor(players, final, code, worldId) {
-    const w = worldById(worldId), s = this.scene = new THREE.Scene();
-    s.background = sky(...w.sky); this.camera = new THREE.PerspectiveCamera(38, 1, 0.5, 80);
+  constructor(players, list, code, worldId, { team = false, win = null, coins = false, gross = false } = {}) {
+    const w = worldById(worldId), s = this.scene = new THREE.Scene(), W = new Set(win ?? list.filter((f) => f.place === 1).map((f) => f.pid));
+    s.background = sky(...w.sky); this.camera = new THREE.PerspectiveCamera(38, 1, 0.5, 80); this.gross = gross; this.jubel = W.size > 0;
     lights(s, w, 9); this.ready = ready(worldId);
     const fl = new THREE.Mesh(new THREE.CircleGeometry(40, 40).rotateX(-Math.PI / 2), w.ground ? floorMat({ color: worldId === 'nordsee' || !w.tint ? '#ffffff' : w.tint }, worldId === 'nordsee' ? LAYER.sand : LAYER.grass, 0.5) : floorMat({ color: '#8f82b8' }, LAYER.rock, 0.35)); fl.receiveShadow = true; s.add(fl);
-    const H = [2, 1.35, 0.85];
-    s.add(model([part(geo.box, '#ffc21a', [0, H[0] / 2, 0], [1.9, H[0], 1.7]), part(geo.box, '#d5dcea', [-1.95, H[1] / 2, 0.1], [1.9, H[1], 1.6]), part(geo.box, '#e09a5a', [1.95, H[2] / 2, 0.1], [1.9, H[2], 1.6]), part(geo.box, '#fff', [0, 0.05, 0.1], [6.4, 0.12, 2.4])]));
-    this.pawns = final.map((f, i) => {
-      const p = players.find((q) => q.id === f.pid) || players[0], pw = new Pawn(p, code), n = final.length - 3;
-      const at = i < 3 ? [[0, H[0], 0], [-1.95, H[1], 0.1], [1.95, H[2], 0.1]][i] : [(i - 3 - (n - 1) / 2) * 1.35, 0, 2.4];
-      pw.home = new THREE.Vector3(...at); pw.root.position.copy(pw.home); pw.hat.visible = f.place === 1; pw.first = f.place === 1; s.add(pw.root); return pw;
+    const H = [2, 1.35, 0.85], up = team ? list.filter((f) => W.has(f.pid)) : [], down = team ? list.filter((f) => !W.has(f.pid)) : [], row = (n, i, gap, max) => (i - (n - 1) / 2) * Math.min(gap, max / Math.max(1, n));
+    s.add(team ? model([part(geo.box, '#ffc21a', [0, 0.6, -0.1], [6.2, 1.2, 1.9]), part(geo.box, '#fff', [0, 1.21, -0.1], [6.3, 0.06, 2]), part(geo.box, '#fff', [0, 0.05, 0.1], [6.8, 0.12, 2.8])])
+      : model([part(geo.box, '#ffc21a', [0, H[0] / 2, 0], [1.9, H[0], 1.7]), part(geo.box, '#d5dcea', [-1.95, H[1] / 2, 0.1], [1.9, H[1], 1.6]), part(geo.box, '#e09a5a', [1.95, H[2] / 2, 0.1], [1.9, H[2], 1.6]), part(geo.box, '#fff', [0, 0.05, 0.1], [6.4, 0.12, 2.4])]));
+    this.pawns = list.map((f, i) => {
+      const p = players.find((q) => q.id === f.pid) || players[0], pw = new Pawn(p, code), n = list.length - 3;
+      const at = team ? (W.has(f.pid) ? [row(up.length, up.indexOf(f), 1.5, 5.6), 1.24, (up.indexOf(f) % 2) * -0.35] : [row(down.length, down.indexOf(f), 1.35, 6.4), 0, 2.5]) : i < 3 ? [[0, H[0], 0], [-1.95, H[1], 0.1], [1.95, H[2], 0.1]][i] : [(i - 3 - (n - 1) / 2) * 1.35, 0, 2.4];
+      pw.home = new THREE.Vector3(...at); pw.root.position.copy(pw.home); pw.hat.visible = pw.first = W.has(f.pid); s.add(pw.root); return pw;
     });
-    this.karl = prop('allgemein/karl'); this.karl.position.set(-4, 0, -0.9); this.karl.rotation.y = 0.5; s.add(this.karl);
+    this.karl = prop('allgemein/karl'); this.karl.position.set(team ? -4.1 : -4, 0, -0.9); this.karl.rotation.y = 0.5; s.add(this.karl);
+    if (coins && W.size && !calm) { const on = this.pawns.filter((q) => q.first); this.coins = Array.from({ length: 22 }, (_, i) => { const g = prop('allgemein/taler'), q = on[i % on.length]; g.scale.setScalar(0.62); s.add(g); return { g, x: q.home.x + (Math.random() - 0.5) * 0.9, z: q.home.z + 0.25 + Math.random() * 0.4, base: q.home.y, t: -0.5 - i * 0.09, r: Math.random() * 6 }; }); }
     this.burst = new Burst(s, 320); this.next = 0;
   }
   resize(w, free, full) { const k = Math.tan((this.camera.fov * Math.PI) / 360); this.dist = Math.max(4.3 / (k * (w / full)), 3.6 / (k * (free / full))); }
   update(dt, t) {
     this.next -= dt;
-    if (this.next <= 0 && !calm) { this.next = 0.45; this.burst.fire((Math.random() - 0.5) * 6, 5.5, (Math.random() - 0.5) * 2, { n: 18, v: 3.5, up: 2.5, g: 3.5, life: 2.8, size: 0.17 }); }
-    for (const p of this.pawns) { p.root.position.y = p.home.y + (p.first && !calm ? Math.abs(Math.sin(t * 5)) * 0.5 : 0); p.tick(t, this.camera); }
-    this.karl.position.y = Math.abs(Math.sin(t * 4)) * 0.12; this.burst.update(dt);
+    if (this.next <= 0 && !calm && this.jubel) { this.next = this.gross ? 0.32 : 0.45; const x = (Math.random() - 0.5) * 6, hoch = this.gross && Math.random() < 0.5; this.burst.fire(x, hoch ? 4 + Math.random() * 2 : 5.5, hoch ? -2 : (Math.random() - 0.5) * 2, hoch ? { n: 26, v: 6, up: 5, g: 5, life: 1.3, size: 0.13 } : { n: 18, v: 3.5, up: 2.5, g: 3.5, life: 2.8, size: 0.17 }); }
+    for (const p of this.pawns) { p.root.position.y = p.home.y + (p.first && !calm ? Math.abs(Math.sin(t * 5 + p.home.x)) * 0.5 : 0); p.tick(t, this.camera); if (!p.first && !this.jubel) p.body.rotation.z = Math.sin(t * 1.5 + p.phase) * 0.06; }
+    for (const c of this.coins || []) { c.t += dt; const f = Math.max(0, c.t), y = c.base + 5.5 - f * f * 6; let h = y; if (y < c.base + 0.2) { const b = f - Math.sqrt(5.3 / 6); h = c.base + 0.2 + Math.max(0, b * 3 - b * b * 6); if (b > 0.05 && !c.hit) { c.hit = 1; this.burst.fire(c.x, c.base + 0.4, c.z, { n: 3, colors: ['#ffc21a', '#fff1a8'], v: 2, up: 3, size: 0.1, life: 0.4 }); } } c.g.visible = c.t > 0 && f < 2.6; c.g.position.set(c.x + (c.hit ? (f - 0.94) * (c.r - 3) * 0.12 : 0), h, c.z); c.g.rotation.set(0, c.r + t * 6, 0); }
+    this.karl.position.y = this.jubel ? Math.abs(Math.sin(t * 4)) * 0.12 : 0; this.burst.update(dt);
     const d = this.dist || 12; this.camera.position.set(calm ? 0 : Math.sin(t * 0.3) * 1.2, 2.4 + d * 0.16, d); this.camera.lookAt(0, 1.7, 0);
   }
   pawnPos() { return null; }
   dispose() { for (const w of this.pawns) w.dispose(); disposeScene(this.scene); }
 }
-

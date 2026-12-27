@@ -102,16 +102,16 @@ def vulkan():
     def lava(f): r, a, c = rp(f); return (r < 1.35) or (r > 1.5 and naehe(a, r) > 0.42)
     def ton(v, f):
         r, a, c = rp(f)
-        if lava(f): return misch('#e8280a', '#ff7a1a', min(1, max(0, naehe(math.atan2(v.co.y, v.co.x), math.hypot(v.co.x, v.co.y)) * 1.1 - 0.2)) if r > 1.4 else 0.6)
+        if lava(f): return misch('#8a1000', '#e2500a', min(1, max(0, naehe(math.atan2(v.co.y, v.co.x), math.hypot(v.co.x, v.co.y)) * 1.1 - 0.2)) if r > 1.4 else 0.6)
         return misch(misch('#54484c', '#8f7468', min(1, max(0, 0.5 + noise.noise(v.co * 0.7)))), '#6f7f42', min(1, max(0, (r - 7.6) * 0.45)))
     m.netz(bm, 'fels', '#ffffff', 40, facemat=lambda f: 'leuchtet' if lava(f) else 'fels', facecol=ton); return m.fertig(0.6, 2.0, False)
 
 
-def nest(einzeln=False):
+def nest(einzeln=False, eier=True):
     seed(208); m = Modell()
     if einzeln: ei(m, (0, 0, 0), sub=4); return m.fertig(0.4, 0.4)
     for i in range(70): a = uni(0, 6.28); r = uni(0.4, 0.62); m.rohr([(cos(a) * r, sin(a) * r, uni(0.02, 0.2)), (cos(a + 0.7) * r * uni(0.9, 1.1), sin(a + 0.7) * r * uni(0.9, 1.1), uni(0.04, 0.24))], 0.018, 'rinde', heller('#b99763', uni(0.75, 1.15)), 4, False)
-    m.zyl((0, 0, 0), 0.5, 0.07, 'geflecht', '#a98a5c', seg=16); [ei(m, c, k) for c, k in (((-0.17, -0.1, 0.05), 0.85), ((0.19, -0.06, 0.05), 0.9), ((0.0, 0.2, 0.05), 0.85))]; return m.fertig(0.6, 0.4)
+    m.zyl((0, 0, 0), 0.5, 0.07, 'geflecht', '#a98a5c', seg=16); eier and [ei(m, c, k) for c, k in (((-0.17, -0.1, 0.05), 0.85), ((0.19, -0.06, 0.05), 0.9), ((0.0, 0.2, 0.05), 0.85))]; return m.fertig(0.6, 0.4)
 
 
 def gerippe():

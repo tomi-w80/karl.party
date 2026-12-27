@@ -22,6 +22,7 @@ export class Stage {
     const loop = () => {
       requestAnimationFrame(loop);
       const now = performance.now(), raw = (now - this.last) / 1000, dt = Math.min(raw, 0.05);
+      if (this.view) this.view.raw = raw;
       this.last = now;
       if (!this.view || this.paused) return;
       this.t += dt;
@@ -181,8 +182,7 @@ export class Pawn {
     base.castShadow = true;
     if (mower) {
       const c = colorHex(p.color);
-      this.cart = model([part(geo.box, c, [0, 0.32, 0.05], [0.85, 0.3, 1.1]), part(geo.box, shade(c, -0.3), [0, 0.5, 0.42], [0.6, 0.2, 0.3]),
-        ...[[-0.46, 0.4], [0.46, 0.4], [-0.46, -0.35], [0.46, -0.35]].map(([x, z]) => part(geo.cyl, '#2b2440', [x, 0.2, z], [0.2, 0.14, 0.2], [0, 0, Math.PI / 2]))]);
+      this.cart = new THREE.Group(); this.cart.add(prop('arena/maeher', { material: lacquer({ color: c, roughness: 0.28 }) }), prop('arena/maeher_teile'));
       this.root.add(this.cart);
       base.scale.setScalar(0.75); base.position.y = 0.4;
     }
