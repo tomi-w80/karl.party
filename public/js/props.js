@@ -1,7 +1,7 @@
 // Ausstattung der Welten mit den Modellen aus Blender (gebaut in tools/blender/modelle.py).
 import * as THREE from '/vendor/three.module.js';
 import { geo, part, model, prop, crowd, calm } from './stage.js';
-import { windMat, ghostMat, atmosphere, FIELD } from './shaders.js';
+import { windMat, ghostMat, atmosphere, flagMat, FIELD } from './shaders.js';
 
 const PI = Math.PI, wind = { material: windMat };
 /** Reiner Zierrat: wirft keinen Schatten und verschwindet auf sehr langsamen Handys. */
@@ -52,6 +52,17 @@ function pools(scene, places, r = 2.2, color = '#ffb765') {
   places.forEach((p, i) => { d.position.set(p.x, p.y + 0.06, p.z); d.scale.setScalar(r); d.updateMatrix(); m.setMatrixAt(i, d.matrix); }); m.computeBoundingSphere(); m.renderOrder = 1; scene.add(m);
 }
 
+/** Schmetterlinge oder Vögel: zwei Flügelscharen, die an gemeinsamen Rümpfen schlagen. */
+function flock(scene, anim, { n, colors, size = 0.2, speed = 1, beat = 9, height, home, reach = 1.6, glide = 0 }) {
+  const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute(glide ? [0, 0, -0.28, 0, 0, 0.3, 0.75, 0.1, 0.02, 0.75, 0.1, 0.02, 0, 0, 0.3, 0.7, 0.1, 0.2, 0.75, 0.1, 0.02, 0.7, 0.1, 0.2, 1.7, 0, 0.32] : [0, 0, -0.1, 0.9, 0, -0.75, 1, 0, 0, 0, 0, -0.1, 1, 0, 0, 0, 0, 0.1, 0, 0, 0.1, 0.75, 0, 0.05, 0.65, 0, 0.75], 3)); wing.computeVertexNormals();
+  const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: 0.12 }), set = [1, -1].map(() => { const m = new THREE.InstancedMesh(wing, mat, n); m.frustumCulled = false; scene.add(m); return m; }), c = new THREE.Color(), d = new THREE.Object3D();
+  const list = Array.from({ length: n }, (_, i) => { set.forEach((m) => m.setColorAt(i, c.set(colors[i % colors.length]))); const [x, z] = home(i); return { x, z, o: i * 2.7 }; });
+  anim.push((dt, t) => { list.forEach((q, i) => {
+    const a = t * speed * (0.8 + (i % 3) * 0.2) + q.o, x = q.x + Math.cos(a) * reach + Math.sin(a * 2.3) * reach * 0.3, z = q.z + Math.sin(a) * reach * 0.8, vx = -Math.sin(a), vz = Math.cos(a) * 0.8, flap = glide ? Math.sin(t * beat + q.o) * 0.35 * (0.5 + 0.5 * Math.sin(t * 0.7 + q.o)) + 0.12 : Math.sin(t * beat + q.o * 3) * 1.05;
+    set.forEach((m, k) => { d.position.set(x, height(x, z) + Math.sin(a * 1.7) * 0.35 + (glide ? i % 3 : 0), z); d.rotation.set(0, Math.atan2(-vx, -vz), 0); d.scale.set(k ? -size : size, size, size); d.rotateZ(k ? -flap : flap); d.updateMatrix(); m.setMatrixAt(i, d.matrix); });
+  }); set.forEach((m) => { m.instanceMatrix.needsUpdate = true; }); });
+}
+
 /**
  * keep hält Plätze (x, z, Radius) für feste Gebäude frei.
  * ctx: { scene, rand, height(x,z), spots(n, o) und carpet(n, o) → [{x,y,z,r,s}], anim:[fn(dt,t)], board }
@@ -68,6 +79,7 @@ export const decorate = {
     const spr = at('garten/sprenger', -3, 3.4, 0); anim.push((dt) => { spr.rotation.y += dt * 3; });
     scene.add(crowd('garten/zaun', [[-7.6, -4.6, 0.4], [-6.0, -5.3, 0.4], [8.4, 2.4, 1.2], [7.8, 4.0, 1.2]].map(([x, z, r]) => ({ x, y: height(x, z), z, r }))));
     scene.add(flags(height, [[-8, 2.5], [-5.2, 0.4], [-2.4, 0.8]], 2, ['#c8323a', '#e9b63c', '#3463b0', '#f3ede0']));
+    const bunt = spots(7, { min: 1.3 }); if (bunt.length) flock(scene, anim, { n: 14, colors: ['#ffd24a', '#ff8a3a', '#ffffff', '#6fb8ff', '#ff9ac8'], size: 0.17, speed: 0.55, beat: 13, home: (i) => [bunt[i % bunt.length].x, bunt[i % bunt.length].z], height: (x, z) => height(x, z) + 1.15 });
     // Bäume und Büsche an den Feldrändern der Umgebung
     const far = [], low = [];
     for (let i = 0; i < 420; i++) {
@@ -83,6 +95,7 @@ export const decorate = {
     keep([8, 1.2, 2]);
     scene.add(crowd('nordsee/strandhafer', spots(46, { min: 1.2, lo: 0.8, hi: 1.35 }), wind), extra('nordsee/strandhafer', carpet(110, { min: 1.3, lo: 0.6, hi: 1.15, test: (x, z) => height(x, z) > 0.75 })),
       crowd('nordsee/korb_rot', spots(6, { tall: true, min: 1.7, face: true, lo: 0.95, hi: 1.05 })), crowd('nordsee/korb_blau', spots(6, { tall: true, min: 1.7, face: true, lo: 0.95, hi: 1.05 })), crowd('nordsee/steine', spots(16, { min: 1.3, lo: 0.7, hi: 1.2 })));
+    flock(scene, anim, { n: 7, colors: ['#ffffff', '#f2f4f6'], size: 0.5, speed: 0.16, beat: 5, glide: 1, reach: 8, home: (i) => [i % 2 ? 6 : -6, i % 3 ? 2 : -5], height: () => 6.2 });
     const lh = prop('nordsee/leuchtturm'); lh.position.set(8, height(8, 1.2), 1.2); scene.add(lh);
     const bg = new THREE.ConeGeometry(0.9, 7, 24, 1, true).rotateZ(PI / 2).translate(3.5, 0, 0);
     const beam = new THREE.Mesh(bg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying float vX; void main() { vX = position.x / 7.0; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }', fragmentShader: 'varying float vX; void main() { float f = 1.0 - vX; gl_FragColor = vec4( vec3( 1.0, 0.9, 0.6 ) * f * f * 0.3, 1.0 ); }' }));
@@ -97,6 +110,10 @@ export const decorate = {
     scene.add(...mixed(['burg/eiche1', 'burg/eiche2'], spots(17, { tall: true, min: 1.8, lo: 0.85, hi: 1.25, test: (x, z) => Math.hypot(x, z) > 6.7 }), wind), crowd('burg/busch', spots(20, { min: 1.35, lo: 0.8, hi: 1.25, test: (x, z) => Math.hypot(x, z) > 6.2 }), wind), crowd('burg/steine', spots(15, { min: 1.3, lo: 0.7, hi: 1.25, test: (x, z) => Math.hypot(x, z) > 5.8 })),
       extra('burg/gras', carpet(560, { lo: 0.55, hi: 1.2, test: (x, z) => Math.abs(x) > 4.6 || Math.abs(z) > 4.6 })));
     const y = height(3.4, 0) - 0.3, castle = prop('burg/burg'); castle.position.y = y; scene.add(castle);
+    // Wehende Fahnen auf den Türmen
+    const cloth = new THREE.PlaneGeometry(0.95, 0.42, 14, 4).translate(0.475, 0, 0), gold = flagMat({ color: '#e0a92c' }), red = flagMat({ color: '#b3262e' });
+    for (const [x, z, h] of [[-3.6, 3, 4], [3.6, 3, 4], [-3.6, -3.4, 5], [3.6, -3.4, 5]]) { const f = new THREE.Mesh(cloth, h > 4 ? gold : red); f.position.set(x + 0.02, y + h + 3.02, z); f.castShadow = true; scene.add(f); }
+    flock(scene, anim, { n: 5, colors: ['#3a3440'], size: 0.3, speed: 0.25, beat: 7, glide: 1, reach: 5, home: () => [0, 0], height: () => 11 });
     const kat = prop('burg/katapult'); kat.position.set(7.4, height(7.4, 3.6), 3.6); kat.rotation.y = -0.7; scene.add(kat);
     scene.add(crowd('burg/zelt_rot', spots(3, { tall: true, min: 2, face: true, test: (x, z) => z > 3 })), crowd('burg/zelt_gelb', spots(3, { tall: true, min: 2, face: true, test: (x, z) => z > 3 })));
     for (const x of [-1.36, 1.36]) {
@@ -115,6 +132,7 @@ export const decorate = {
     const meadow = (x, z) => height(x, z) < 1.25;
     scene.add(extra('alpen/gras', carpet(380, { lo: 0.5, hi: 1.1, test: meadow })), extra('alpen/enzian', carpet(50, { min: 1.2, test: meadow })));
     const hut = prop('alpen/huette'); hut.position.set(-3.4, height(-3.4, 3.2) - 0.15, 3.2); hut.rotation.y = 0.35; scene.add(hut);
+    flock(scene, anim, { n: 5, colors: ['#2c2f3a'], size: 0.32, speed: 0.2, beat: 6, glide: 1, reach: 7, home: (i) => [i % 2 ? 5 : -5, -3], height: () => 7.5 });
     const peak = prop('alpen/gipfel', { shadow: false }); peak.position.set(2, 0.4, -16); scene.add(peak);
     // Skilift über dem Abzweig
     const c = board.curves[1], at = (f) => c[Math.min(c.length - 1, Math.floor(f * (c.length - 1)))];
@@ -215,12 +233,35 @@ export const decorate = {
     const planet = (id, r, x, y, z, air, ring) => {
       const g = new THREE.Group(), b = prop(`weltraum/${id}`, { shadow: false }); b.scale.setScalar(r); b.receiveShadow = false; g.add(b, atmosphere(r, air));
       if (ring) { const q = prop('weltraum/ring', { shadow: false }); q.scale.setScalar(r); q.receiveShadow = false; g.add(q); g.rotation.set(0.42, 0, 0.22); }
-      g.position.set(x, y, z); scene.add(g); anim.push((dt) => { b.rotation.y += dt * 0.05; });
+      const R = Math.hypot(x, z) + 1.5, a0 = Math.atan2(z, x); scene.add(g); anim.push((dt, t) => { const a = a0 + t * 0.011 * (14 / R); g.position.set(Math.cos(a) * R, y, Math.sin(a) * R * 0.92); b.rotation.y += dt * 0.05; });
     };
     planet('planet_gas', 4.5, -13, -7, -17, '#d98a50', true); planet('planet_eis', 2.6, 17, -4, -14, '#4fb8c4'); planet('planet_fels', 1.8, -19, -3, 3, '#b0607a'); planet('planet_blau', 3.4, 14, -9, 10, '#4a90e0');
     const pl = []; for (let i = 0; i < 30; i++) { const a = rand() * 6.283, r = 15 + rand() * 10; pl.push({ x: Math.cos(a) * r, y: rand() * 7 - 5, z: Math.sin(a) * r * 0.8, r: rand() * 6, s: 0.4 + rand() ** 2 * 1.4 }); }
     scene.add(...mixed(['weltraum/asteroid1', 'weltraum/asteroid2'], pl, { shadow: false }));
     const rocket = prop('weltraum/rakete'); rocket.position.set(-5.5, 1.2, 1); scene.add(rocket); anim.push((dt, t) => { rocket.position.y = 1.2 + Math.sin(t * 0.8) * 0.25; });
     const sat = prop('weltraum/satellit'); scene.add(sat); anim.push((dt, t) => { sat.position.set(Math.cos(t * 0.13) * 11, 6.5, Math.sin(t * 0.13) * 9 - 2); sat.rotation.y += dt * 0.25; sat.rotation.z = 0.3; });
+  },
+
+  dino({ scene, rand, height, spots, carpet, keep, anim, board, w }) {
+    const put = (id, x, z, r = 0, k = 1, o) => { const m = prop(`dino/${id}`, o); m.position.set(x, height(x, z), z); m.rotation.y = r; m.scale.setScalar(k); scene.add(m); return m; };
+    const rex = [5.6, 0.4], long = [-6.4, 0.6], tri = [3.2, 4.2], nests = [[8.2, 2.6], [-4.4, 4.6]], bones = [3.4, -3.6];
+    keep([...rex, 2.5], [5.9, 3, 1.7], [...long, 2.6], [-6.4, 3.4, 1.7], [...tri, 1.7], [...bones, 1.5], ...nests.map((q) => [...q, 1.1]));
+    // Der Vulkan hinter der Insel raucht vor sich hin
+    const C = [1.5, w.sea.y, -25.5], K = 1.35, vol = prop('dino/vulkan', { shadow: false }); vol.position.set(...C); vol.scale.setScalar(K); scene.add(vol); board.crater = [C[0], C[1] + 5.4 * K, C[2]];
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap(), color: '#ff6a22', transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending })); glow.position.set(C[0], board.crater[1] + 0.8, C[2] + 1.5); glow.scale.setScalar(9); glow.renderOrder = 3; scene.add(glow);
+    const sm = glowMap(), puffs = Array.from({ length: 11 }, (_, i) => { const p = new THREE.Sprite(new THREE.SpriteMaterial({ map: sm, color: '#6b5f63', transparent: true, depthWrite: false })); p.renderOrder = 2; scene.add(p); return { p, o: i / 11 }; });
+    let wild = 0; board.rage = () => { wild = 4.5; };
+    anim.push((dt, t) => { wild = Math.max(0, wild - dt); const hot = Math.min(1, wild); glow.material.opacity = 0.5 + Math.sin(t * 1.7) * 0.1 + hot * 0.5; glow.scale.setScalar(9 + hot * 9);
+      for (const q of puffs) { const f = (q.o + t * 0.035) % 1; q.p.position.set(board.crater[0] + f * 7 + Math.sin(f * 9 + q.o * 20) * 0.7, board.crater[1] + f * 12, board.crater[2]); q.p.scale.setScalar(3 + f * 9 + hot * 2); q.p.material.opacity = Math.min(1, f * 6) * (1 - f) * (0.55 + hot * 0.35); q.p.material.color.setRGB(0.2 + (1 - f) ** 6 * 0.7, 0.16 + (1 - f) ** 6 * 0.2, 0.17); } });
+    // Saurier
+    const a = put('trex', ...rex, 0.5, 1.05), b = put('langhals', ...long, 0.75, 1.1), c = put('dreihorn', ...tri, -0.6, 1.05), y0 = [a, b, c].map((m) => m.position.y);
+    anim.push((dt, t) => { const roar = Math.max(0, Math.sin(t * 0.45)) ** 12; a.rotation.set(-roar * 0.16, 0.5 + Math.sin(t * 0.37) * 0.35, 0); a.position.y = y0[0] + Math.abs(Math.sin(t * 1.3)) * 0.03; b.rotation.set(Math.sin(t * 0.5) * 0.025, 0.75 + Math.sin(t * 0.21) * 0.16, Math.sin(t * 0.33) * 0.02); c.rotation.set(Math.max(0, Math.sin(t * 0.8)) * 0.07, -0.6 + Math.sin(t * 0.29) * 0.2, 0); });
+    nests.forEach(([x, z], i) => put('nest', x, z, i * 2, 1.05)); put('gerippe', ...bones, 1.2, 1.1);
+    const fly = [[0, 0, 11, 0.16, 9], [3, -6, 8, -0.2, 7.4]].map(([x, z, r, v, h], i) => { const g = new THREE.Group(), wings = [1, -1].map((s) => { const m = prop('dino/ptero_fluegel'); m.scale.x = s; g.add(m); return m; }); g.add(prop('dino/ptero')); g.scale.setScalar(0.95); scene.add(g); return { g, wings, x, z, r, v, h, o: i * 2.6 }; });
+    anim.push((dt, t) => { for (const q of fly) { const f = t * q.v + q.o, k = Math.sin(t * 5 + q.o) * (0.25 + 0.25 * Math.sin(t * 0.6 + q.o)); q.g.position.set(q.x + Math.cos(f) * q.r, q.h + Math.sin(t * 0.5 + q.o) * 0.6, q.z + Math.sin(f) * q.r * 0.75); q.g.rotation.y = Math.atan2(-Math.sin(f) * Math.sign(q.v), Math.cos(f) * 0.75 * Math.sign(q.v)); q.g.rotation.z = -0.22 * Math.sign(q.v); q.wings[0].rotation.z = k; q.wings[1].rotation.z = -k; } });
+    // Urwald
+    scene.add(...mixed(['dino/farnbaum1', 'dino/farnbaum2'], spots(17, { tall: true, min: 1.8, lo: 0.85, hi: 1.25 }), wind), crowd('dino/urbaum', spots(8, { tall: true, min: 1.9, lo: 0.85, hi: 1.15 }), wind), ...mixed(['dino/farn', 'dino/farn2'], spots(30, { min: 1.3, lo: 0.7, hi: 1.25 }), wind), crowd('dino/busch', spots(14, { min: 1.35, lo: 0.75, hi: 1.15 }), wind), crowd('dino/steine', spots(13, { min: 1.3, lo: 0.6, hi: 1.25 })),
+      extra('dino/gras', carpet(460, { lo: 0.55, hi: 1.2 })), extra('dino/farn2', carpet(46, { min: 1.25, lo: 0.35, hi: 0.6 })));
+    const bunt = spots(5, { min: 1.3 }); if (bunt.length) flock(scene, anim, { n: 8, colors: ['#ff5a3a', '#ffd24a', '#5ad8ff'], size: 0.24, speed: 0.6, beat: 16, home: (i) => [bunt[i % bunt.length].x, bunt[i % bunt.length].z], height: (x, z) => height(x, z) + 1.3 });
   },
 };

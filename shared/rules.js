@@ -130,14 +130,14 @@ export const MINIGAMES = {
   schlauch: { name: 'Gartenschlauch-Duell', kind: 'arena', modes: 'ft', dur: 45, world: 'garten', unit: 'punkte', btn: 'Spritz!', how: 'Spritz die anderen nass. Der Strahl geht dahin, wohin du läufst.', control: 'Ziehen zum Laufen, Knopf zum Spritzen' },
   unkraut: { name: 'Unkraut entfernen', kind: 'solo', modes: 'fto', dur: 35, world: 'garten', bot: [16, 42], how: 'Wisch das Unkraut nach oben heraus. Die Blumen bleiben stehen!', control: 'Nach oben wischen', score: { dir: 'desc', min: -40, max: 160, unit: 'Punkte' } },
   // Karl-Orbit
-  planetenrennen: { name: 'Planeten-Rennen', kind: 'solo', modes: 'fto', dur: 45, world: 'weltraum', bot: [8, 24], how: 'Du kreist um einen Planeten. Tippe im richtigen Moment und flieg zum nächsten.', control: 'Tippen', score: { dir: 'desc', min: 0, max: 90, unit: 'Planeten' } },
+  planetenrennen: { name: 'Planeten-Rennen', kind: 'solo', modes: 'fto', dur: 45, world: 'weltraum', bot: [6, 20], how: 'Du kreist um einen Planeten. Tippe im richtigen Moment und flieg zum nächsten.', control: 'Tippen', score: { dir: 'desc', min: 0, max: 90, unit: 'Planeten' } },
   meteoriten: { name: 'Meteoriten ausweichen', kind: 'arena', modes: 'f', dur: 50, world: 'weltraum', unit: 'leben', btn: 'Schub', how: 'Meteoriten fliegen von allen Seiten herein. Lass dich nicht erwischen.', control: 'Ziehen zum Laufen, Knopf für Schub' },
   raketenstart: { name: 'Raketen starten', kind: 'solo', modes: 'fto', dur: 45, world: 'weltraum', bot: [130, 400], end: 0.8, how: 'Halte zum Tanken und lass genau im grünen Bereich los. Läuft der Tank über, bleibt sie am Boden. Fünf Raketen!', control: 'Halten und loslassen', score: { dir: 'desc', min: 0, max: 500, unit: 'Punkte' } },
   schatzsuche: { name: 'Weltraum-Schatzsuche', kind: 'arena', modes: 'fto', each: [6, 14], dur: 50, world: 'weltraum', unit: 'punkte', btn: 'Graben', how: 'Dein Funkgerät schlägt aus, wenn ein Schatz in der Nähe liegt. Grab an der richtigen Stelle!', control: 'Ziehen zum Laufen, Knopf zum Graben' },
   planetenordnen: { name: 'Planeten zuordnen', kind: 'solo', modes: 'fto', dur: 45, world: 'weltraum', bot: [6, 20], how: 'Tippe die Planeten in der richtigen Reihenfolge an: mal nach Größe, mal nach Abstand zur Sonne.', control: 'Tippen', score: { dir: 'desc', min: 0, max: 90, unit: 'richtig' } },
   schwerelos: { name: 'Schwerelosigkeits-Parcours', kind: 'solo', modes: 'fto', dur: 45, world: 'weltraum', bot: [8, 26], how: 'Tippe irgendwohin, und dein Rucksack schiebt dich dorthin. Flieg durch die Ringe. Bremsen musst du selbst!', control: 'Tippen oder halten', score: { dir: 'desc', min: 0, max: 90, unit: 'Ringe' } },
   aliens: { name: 'Außerirdische fangen', kind: 'arena', modes: 'fto', each: [4, 17], dur: 45, world: 'weltraum', unit: 'punkte', btn: 'Schub', how: 'Fang nur Außerirdische in der angesagten Farbe. Die falschen kosten einen Punkt.', control: 'Ziehen zum Laufen, Knopf für Schub' },
-  satelliten: { name: 'Satelliten reparieren', kind: 'solo', modes: 'fto', dur: 45, world: 'weltraum', bot: [4, 13], how: 'Verbinde die Kabel mit den gleichen Farben. Ist alles dran, kommt der nächste Satellit.', control: 'Ziehen', score: { dir: 'desc', min: 0, max: 60, unit: 'Kabel' } },
+  satelliten: { name: 'Satelliten reparieren', kind: 'solo', modes: 'fto', dur: 45, world: 'weltraum', bot: [12, 38], how: 'Verbinde die Kabel mit den gleichen Farben. Ist alles dran, kommt der nächste Satellit.', control: 'Ziehen', score: { dir: 'desc', min: 0, max: 100, unit: 'Kabel' } },
   // Burg Karlstein
   kronenjagd: { name: 'Kronenjagd', kind: 'arena', modes: 'fto', dur: 45, world: 'burg', unit: 'sek', btn: 'Rempeln', how: 'Schnapp dir die Krone und halte sie fest. Wer dich berührt, nimmt sie dir weg.', control: 'Ziehen zum Laufen, Knopf zum Rempeln' },
   ritter: { name: 'Ritterturnier', kind: 'solo', modes: 'fto', dur: 45, world: 'burg', bot: [160, 420], end: 0.85, how: 'Die Lanze schwankt. Tippe, wenn die Spitze auf die Mitte des Schilds zeigt. Sechs Durchgänge.', control: 'Tippen', score: { dir: 'desc', min: 0, max: 600, unit: 'Punkte' } },
@@ -148,9 +148,11 @@ export const MINIGAMES = {
   goldmuenzen: { name: 'Goldmünzen sammeln', kind: 'arena', modes: 'fto', each: [14, 48], dur: 40, world: 'burg', unit: 'taler', btn: 'Sprint', how: 'Sammle die Münzen vom Boden. Lass dich nicht von den Wachen schnappen, sonst sind fünf weg.', control: 'Ziehen zum Laufen, Knopf zum Sprinten' },
   // Dino-Vulkan
   lava: { name: 'Der Boden ist Lava', kind: 'arena', modes: 'f', dur: 60, world: 'dino', unit: 'leben', btn: 'Hopser', how: 'Jede Platte bröckelt, sobald du draufstehst. Mit dem Knopf hüpfst du über Lücken. Nach einer Weile tauchen Platten wieder auf.', control: 'Ziehen zum Laufen, Knopf zum Hüpfen' },
-  eierlauf: { name: 'Eierlauf', kind: 'solo', modes: 'fto', dur: 40, world: 'dino', bot: [60, 210], how: 'Führ den Löffel mit dem Finger den Weg entlang. Ruckelst du zu sehr, rollt das Dino-Ei herunter.', control: 'Ruhig ziehen', score: { dir: 'desc', min: 0, max: 400, unit: 'Meter' } },
+  eierlauf: { name: 'Eierlauf', kind: 'solo', modes: 'fto', dur: 40, world: 'dino', bot: [50, 185], how: 'Führ den Löffel mit dem Finger den Weg entlang. Ruckelst du zu sehr, rollt das Dino-Ei herunter.', control: 'Ruhig ziehen', score: { dir: 'desc', min: 0, max: 400, unit: 'Meter' } },
 };
 
+/** Plattenfarben im Farbenspiel. */
+export const FARBEN = [['Rot', '#ef3340'], ['Blau', '#2b6bf3'], ['Gelb', '#ffc21a'], ['Grün', '#1fa84a'], ['Lila', '#9333ea']];
 /** Taschenlampe in „Licht aus“: Reichweite und halber Öffnungswinkel. */
 export const BEAM = { r: 4.4, half: 0.42 };
 

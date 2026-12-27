@@ -1,15 +1,18 @@
 // Einstieg: hält den Spielstand, wählt den Bildschirm, spielt Ereignisse ab.
 import qrcode from '/vendor/qrcode.mjs';
 import { WORLDS, worldById } from '/shared/worlds.js';
-import { RULES, COLORS, ITEMS, REACTIONS, MINIGAMES, colorHex, formatScore, rng } from '/shared/rules.js';
+import { RULES, PLAY, LEVELS, TEAMS, COLORS, ITEMS, REACTIONS, MINIGAMES, colorHex, formatScore, modeName, rng } from '/shared/rules.js';
 import { $, h, region, toast, sheet, store } from './ui.js';
 import { avatar, onAvatar, drawFace, icon, itemIcon, karlSvg, gameArt } from './art.js';
 import { Net } from './net.js';
-import { sfx, note, unlock, playMusic, setSound, soundOn } from './sound.js';
-import { Stage } from './stage.js';
+import { sfx, note, unlock, playMusic } from './sound.js';
+import { Stage, calm } from './stage.js';
 import { Board3D } from './board3d.js';
 import { Arena3D, Podium3D } from './arena3d.js';
 import { GAMES } from './games.js';
+import { showCard, slot, minispielWalze, karte, luckyWheel, kroenung, duell, teamFarbe } from './show.js';
+import { regler, einstellungen, hilfe, rekorde, auswahl, gespeichert } from './menus.js';
+import { onErfolg, zaehle, hoechst, minispiel, partie } from './erfolge.js';
 import { photoButtons, crop, toDataUrl, fromDataUrl, upload } from './photo.js';
 
 const hud = $('#hud'), dock = $('#dock'), screen = $('#screen'), pop = $('#pop'), sayEl = $('#say'), floatEl = $('#float');
@@ -17,7 +20,7 @@ let S = null;            // letzter Spielstand vom Server
 let me = null, token = null;
 let game = null;         // laufendes Minispiel auf diesem Gerät
 let bonus = [];          // Ehrenkronen fürs Finale
-let joinError = '', busy = false;
+let joinError = '', busy = false, seats = null;
 const urlCode = (location.pathname.match(/^\/([A-Za-z]{4})$/) || [])[1]?.toUpperCase() || '';
 let wantCode = urlCode;
 const tv = new URLSearchParams(location.search).has('tv');
@@ -60,8 +63,10 @@ function onMessage(m) {
   else if (m.t === 'ev') onEvent(m);
   else if (m.t === 'a') { if (game?.key === m.key && game.view) game.view.onData(m); }
   else if (m.t === 'live') { if (S?.mg?.key === m.key) { S.mg.live = m.live; game?.live?.(m.live); } }
+  else if (m.t === 'save') store.set('partie', { code: S?.code ?? wantCode, data: m.data, seat: m.seat });
+  else if (m.t === 'peek') { busy = false; seats = m.seats?.length ? m.seats : null; if (!seats) joinError = 'In dieser gespeicherten Partie sind alle Plätze vergeben.'; if (!S) render(); }
   else if (m.t === 'welcome') {
-    me = m.you; token = m.token; busy = false; joinError = '';
+    me = m.you; token = m.token; busy = false; joinError = ''; seats = null;
     const fresh = me && store.get('platz')?.token !== token;
     if (me) store.set('platz', { code: m.code, token });
     wantCode = m.code;
@@ -70,6 +75,8 @@ function onMessage(m) {
   } else if (m.t === 'err') {
     busy = false;
     if (S) return toast(m.text);
+    if (m.code === 'seat') return net.send({ t: 'peek', code: wantCode });
+    if (m.code === 'badsave') { store.del('partie'); toast(m.text); return render(); }
     if (m.code === 'noseat' || (m.code === 'noroom' && store.get('platz'))) { const old = store.get('platz'); store.del('platz'); if (old?.code === wantCode && m.code === 'noroom') { wantCode = ''; history.replaceState(null, '', '/'); } }
     else joinError = m.code === 'running' ? 'running' : m.text;
     if (m.code === 'noroom' && tv) { wantCode = ''; joinError = m.text; }
@@ -79,9 +86,9 @@ function onMessage(m) {
 }
 
 function goHome(text) {
-  S = null; me = null; token = null; wantCode = ''; store.del('platz'); history.replaceState(null, '', '/');
+  S = null; me = null; token = null; wantCode = ''; seats = null; store.del('platz'); history.replaceState(null, '', '/');
   endGame(); closeProfile?.(); document.querySelectorAll('body > .shade').forEach((e) => e.remove());
-  for (const el of [pop, sayEl, floatEl]) el.replaceChildren(); sayEl.className = '';
+  for (const el of [pop, sayEl, floatEl]) el.replaceChildren(); sayEl.className = ''; floats.clear();
   render(); if (text) toast(text);
 }
 
@@ -110,6 +117,7 @@ function render() {
   for (const [k, v] of Object.entries(w.ui)) document.body.style.setProperty(`--w-${k}`, v);
   if (ph !== 'mgPlay') endGame();
   hud.hidden = !['board', 'mgPlay'].includes(ph) || (ph === 'mgPlay' && MINIGAMES[S.mg.id].kind === 'solo');
+  if (ph !== 'board') refreshOverview?.(true); else refreshOverview?.();
   dock.hidden = ph !== 'board';
   if (ph !== 'board') { sayEl.className = ''; }
 
@@ -119,8 +127,9 @@ function render() {
   else if (ph === 'mgIntro') mgIntro();
   else if (ph === 'mgPlay') mgPlay();
   else if (ph === 'mgResult') mgResult();
+  else if (ph === 'menu') wahl();
   else if (ph === 'final') final();
-  playMusic(S && ph !== 'final' ? w.id : null, ph === 'mgPlay');
+  playMusic(S ? (['final', 'mgResult'].includes(ph) ? 'sieger' : w.id) : null, ph === 'mgPlay');
   if (S) awake();
   inset();
 }
@@ -129,7 +138,8 @@ function render() {
 function home() {
   const v = showBoard(homeWorld, 'start'); v.mode = 'attract'; v.zoom = 0.8;
   const seat = store.get('platz');
-  region(screen, ['home', wantCode, joinError, profile.name && 1, profile.color, !!profile.photo, profile.photo?.length, seat?.code], () => {
+  region(screen, ['home', wantCode, joinError, profile.name && 1, profile.color, !!profile.photo, profile.photo?.length, seat?.code, seats, gespeichert()?.data.round, gespeichert()?.data.sid], () => {
+    const alt = gespeichert();
     const name = h('input.name', { value: profile.name, placeholder: 'Dein Name', maxlength: '14', autocomplete: 'nickname', 'aria-label': 'Dein Name', enterkeyhint: 'done', oninput: (e) => { profile.name = e.target.value; saveProfile(); } });
     const need = () => { if (profile.name.trim()) return true; name.focus(); name.classList.remove('shake'); void name.offsetWidth; name.classList.add('shake'); toast('Wie heißt du? Trag erst deinen Namen ein.'); return false; };
     const enter = (msg) => { if (busy || !need()) return; busy = true; net.send({ ...msg, name: profile.name, color: profile.color }, true); };
@@ -139,9 +149,11 @@ function home() {
     return [logo(), h('section.panel.stack', null,
       h('div.who', null, selfFace(), h('div.grow', null, name, h('button.link', { onclick: () => editProfile(null) }, profile.photo ? 'Foto und Farbe ändern' : 'Foto machen oder auswählen'))),
       joinError && joinError !== 'running' && h('p.warn', { role: 'alert' }, joinError),
-      joinError === 'running' ? h('div.stack', null, h('p.warn', null, `In Raum ${wantCode} läuft schon eine Partie. Schau zu und steig danach ein.`), h('button.btn.big', { onclick: () => net.send({ t: 'watch', code: wantCode }) }, 'Zuschauen'), h('button.link', { onclick: () => { joinError = ''; wantCode = ''; history.replaceState(null, '', '/'); render(); } }, 'Anderer Raum'))
+      seats ? h('div.stack', null, h('p', null, h('b', null, 'Hier geht eine gespeicherte Partie weiter.'), ' Wer bist du?'), h('div.targets', null, seats.map((q) => h('button', { onclick: () => { busy = false; enter({ t: 'join', code: wantCode, seat: q.id }); } }, h('i.punktgross', { style: { '--c': colorHex(q.color) } }), h('span', null, q.name)))), h('button.link', { onclick: () => { seats = null; wantCode = ''; history.replaceState(null, '', '/'); render(); } }, 'Anderer Raum')) : joinError === 'running' ? h('div.stack', null, h('p.warn', null, `In Raum ${wantCode} läuft schon eine Partie. Schau zu und steig danach ein.`), h('button.btn.big', { onclick: () => net.send({ t: 'watch', code: wantCode }) }, 'Zuschauen'), h('button.link', { onclick: () => { joinError = ''; wantCode = ''; history.replaceState(null, '', '/'); render(); } }, 'Anderer Raum'))
         : urlCode && wantCode === urlCode ? [h('div.row.joinrow', null, code, joinBtn), h('button.link', { onclick: () => enter({ t: 'create' }) }, 'Lieber einen eigenen Raum öffnen')]
-          : [h('button.btn.big', { onclick: () => enter({ t: 'create' }) }, 'Neuen Raum öffnen'), h('div.row.joinrow', null, code, joinBtn)], legal())];
+          : [h('button.btn.big', { onclick: () => enter({ t: 'create' }) }, 'Neuen Raum öffnen'), h('div.row.joinrow', null, code, joinBtn),
+            alt && h('button.btn.alt.weiter', { onclick: () => enter({ t: 'create', save: alt.data, seat: alt.seat }) }, h('i', { html: icon.spielen }), h('span', null, h('b', null, 'Partie fortsetzen'), `${worldById(alt.data.world).name}, Runde ${alt.data.round} von ${alt.data.rounds}`))],
+      !seats && joinError !== 'running' && h('div.dreier', null, h('button', { onclick: () => enter({ t: 'create', training: true }) }, h('i', { html: icon.spielen }), 'Üben'), h('button', { onclick: () => rekorde() }, h('i', { html: icon.pokal }), 'Erfolge'), h('button', { onclick: einstellungen }, h('i', { html: icon.ton ?? icon.menue }), 'Ton'), h('button', { onclick: hilfe }, h('i', { html: icon.wuerfel }), 'Regeln')), legal())];
   });
 }
 const legal = () => h('p.legal', null, h('a', { href: '/impressum', target: '_blank', rel: 'noopener' }, 'Impressum'), h('a', { href: '/datenschutz', target: '_blank', rel: 'noopener' }, 'Datenschutz'));
@@ -191,21 +203,44 @@ function lobby() {
   const v = showBoard(S.world, S.code); v.mode = 'attract'; v.zoom = 1; v.sync(S.players);
   refreshProfile?.();
   const host = isHost(), w = worldById(S.world), link = `${location.origin}/${S.code}`;
-  region(screen, ['lobby', S.code, S.world, S.rounds, S.hostId, me, S.players.map((p) => [p.id, p.name, p.color, p.av, p.online])], () => {
-    const old = $('.panel', screen)?.scrollTop ?? 0;
-    const move = (d) => { const i = WORLDS.findIndex((x) => x.id === S.world); net.send({ t: 'config', world: WORLDS[(i + d + WORLDS.length) % WORLDS.length].id }); sfx('tap'); };
-    const ready = S.players.length >= RULES.minPlayers;
+  const brett = S.play === 'brett', teams = S.play === 'freunde', bots = S.players.some((p) => p.bot);
+  region(screen, ['lobby', S.code, S.world, S.rounds, S.level, S.play, S.saved, S.hostId, me, S.players.map((p) => [p.id, p.name, p.color, p.av, p.online, p.open, p.bot, teams && p.team])], () => {
+    const old = $('.panel', screen)?.scrollTop ?? 0, send = (o) => () => { net.send({ t: 'config', ...o }); sfx('tap'); };
+    const move = (d) => { const i = WORLDS.findIndex((x) => x.id === S.world); send({ world: WORLDS[(i + d + WORLDS.length) % WORLDS.length].id })(); };
+    const ready = S.players.length >= RULES.minPlayers, one = teams && new Set(S.players.map((p) => p.team)).size < 2;
+    const seg = (label, cls, list) => h(`div.seg${cls}`, { role: 'group', 'aria-label': label }, list.map(([t, on, f, sub]) => h('button', { 'aria-pressed': String(on), onclick: f }, h('b', null, t), sub && h('span', null, sub))));
+    const names = { brett: `${S.rounds} Runden`, freunde: `${S.rounds} Minispiele`, frei: 'Minispiele nach Wahl' }[S.play];
     const panel = h('section.panel.stack', null,
       h('div.invite', null, h('div', null, h('span.small', null, 'Raumcode'), h('strong.bigcode', null, S.code)), h('div.row', null,
         h('button.btn.alt', { onclick: () => invite(link) }, 'QR-Code'), h('button.btn.alt', { onclick: () => share(link) }, h('i', { html: icon.teilen }), 'Link teilen'))),
-      h('div.slots', null, S.players.map((p) => { const can = p.id === me || host; return h('button.slot', { disabled: !can, 'aria-label': can ? `${p.name} bearbeiten` : p.name, onclick: () => editProfile(p.id) }, face(p), can && h('i.cam', { html: icon.kamera }), h('span', { class: p.online ? '' : 'off' }, p.name), p.id === S.hostId && h('i.host', { html: icon.krone, title: 'Spielleitung' })); }),
-        host && S.players.length < RULES.maxPlayers && h('button.slot.add', { onclick: () => { net.send({ t: 'bot' }); sfx('tap'); } }, h('b', null, '+'), h('span', null, 'Computer'))),
-      host ? h('div.seg', { role: 'group', 'aria-label': 'Spieldauer' }, RULES.roundOptions.map((n) => h('button', { 'aria-pressed': String(n === S.rounds), onclick: () => net.send({ t: 'config', rounds: n }) }, h('b', null, `${n} Runden`), h('span', null, { 4: 'kurz', 8: 'normal', 12: 'lang' }[n])))) : h('p.center', null, `${S.rounds} Runden. ${me ? `${P(S.hostId)?.name ?? 'Jemand'} startet das Spiel.` : 'Du schaust zu.'}`),
-      host && h('button.btn.big', { disabled: !ready, onclick: () => net.send({ t: 'start' }) }, ready ? 'Los geht’s' : 'Noch jemand muss mitspielen'),
-      !me && S.players.length < RULES.maxPlayers && !tv && h('button.btn.big', { onclick: () => { if (!profile.name.trim()) return goHome('Trag erst deinen Namen ein.'); location.href = `/${S.code}`; } }, 'Mitspielen'),
-      h('div.row.foot', null, h('button.link', { onclick: help }, 'So wird gespielt'), me && h('button.link', { onclick: leave }, 'Raum verlassen')));
+      S.saved && h('p.warn', null, `Gespeicherte Partie, es geht mit Runde ${S.saved.round} weiter. Wer beim Start fehlt, wird vom Computer gespielt.`),
+      h('div.slots', null, S.players.map((p) => {
+        const can = !p.open && (p.id === me || host);
+        return h('div.slotbox', null, h(`button.slot${p.open ? '.leer' : ''}`, { disabled: !can, 'aria-label': can ? `${p.name} bearbeiten` : p.name, onclick: () => editProfile(p.id) }, face(p), can && h('i.cam', { html: icon.kamera }), h('span', { class: p.online ? '' : 'off' }, p.open ? `${p.name} fehlt` : p.name), p.id === S.hostId && h('i.host', { html: icon.krone, title: 'Spielleitung' })),
+          teams && h('button.team', { disabled: !can, style: { '--t': TEAMS[p.team]?.hex }, 'aria-label': `${p.name}: Team ${TEAMS[p.team]?.name}, wechseln`, onclick: () => { net.send({ t: 'team', pid: p.id, team: p.team === 'rot' ? 'blau' : 'rot' }); sfx('tap'); } }, TEAMS[p.team]?.name));
+      }), host && !S.saved && S.players.length < RULES.maxPlayers && h('div.slotbox', null, h('button.slot.add', { onclick: () => { net.send({ t: 'bot' }); sfx('tap'); } }, h('b', null, '+'), h('span', null, 'Computer')))),
+      host && !S.saved ? [seg('Spielart', '', Object.entries(PLAY).map(([k, v]) => [v.name, S.play === k, send({ play: k })])), h('p.small.center', null, one ? 'Alle in einem Team: Ihr spielt gemeinsam gegen Karl.' : PLAY[S.play].text),
+        S.play !== 'frei' && h('div.stufen', null, h('button', { 'aria-label': 'Weniger Runden', disabled: S.rounds <= RULES.rounds.min, onclick: send({ rounds: S.rounds - 1 }) }, '−'), h('span', null, h('b', null, names), brett && `ungefähr ${Math.round((S.rounds * (S.players.length * 0.27 + 1.3)) / 5) * 5 || 5} Minuten`), h('button', { 'aria-label': 'Mehr Runden', disabled: S.rounds >= RULES.rounds.max, onclick: send({ rounds: S.rounds + 1 }) }, '+'))]
+        : !host && h('p.center', null, `${PLAY[S.play].name}, ${names}. ${me ? `${P(S.hostId)?.name ?? 'Jemand'} startet das Spiel.` : 'Du schaust zu.'}`),
+      host && bots && h('div.stack.eng', null, h('span.small', null, 'So stark spielt der Computer'), seg('Stärke der Computergegner', '.vier', LEVELS.map((n, i) => [n, S.level === i, send({ level: i })]))),
+      host && h('button.btn.big.start', { disabled: !ready, onclick: () => net.send({ t: 'start' }) }, !ready ? 'Noch jemand muss mitspielen' : S.saved ? 'Weiterspielen' : 'Los geht’s'),
+      !me && !S.saved && S.players.length < RULES.maxPlayers && !tv && h('button.btn.big', { onclick: () => { if (!profile.name.trim()) return goHome('Trag erst deinen Namen ein.'); location.href = `/${S.code}`; } }, 'Mitspielen'),
+      h('div.row.foot', null, h('button.link', { onclick: hilfe }, 'So wird gespielt'), h('button.link', { onclick: einstellungen }, 'Ton'), me && h('button.link', { onclick: leave }, 'Raum verlassen')));
     requestAnimationFrame(() => { panel.scrollTop = old; });
-    return [h('div.worldpick', null, host && h('button.arrow', { 'aria-label': 'Vorige Welt', onclick: () => move(-1) }, '‹'), h('div', null, h('h2', null, w.name), h('p', null, w.tagline)), host && h('button.arrow', { 'aria-label': 'Nächste Welt', onclick: () => move(1) }, '›')), panel];
+    const pick = host && !S.saved;
+    return [h('div.worldpick', null, pick && h('button.arrow', { 'aria-label': 'Vorige Welt', onclick: () => move(-1) }, '‹'), h('div', null, h('h2', null, w.name), h('p', null, w.tagline)), pick && h('button.arrow', { 'aria-label': 'Nächste Welt', onclick: () => move(1) }, '›')), panel];
+  });
+}
+/** Freier Modus: Minispiel aussuchen. */
+function wahl() {
+  const v = showBoard(S.world, S.code); v.mode = 'attract'; v.zoom = 1; v.sync(S.players); floatEl.replaceChildren(); floats.clear();
+  const host = isHost(), draw = () => { screen._key = ''; wahl(); };
+  region(screen, ['wahl', host, S.players.length, S.round, S.players.map((p) => p.won)], () => {
+    const old = $('.panel', screen)?.scrollTop ?? 0;
+    const panel = h('section.panel.stack.wahlpanel', null, h('div.kopf', null, h('h2', null, host ? 'Was spielt ihr?' : 'Gleich geht es los'), !host && h('p', null, `${P(S.hostId)?.name ?? 'Jemand'} sucht das nächste Minispiel aus.`)),
+      auswahl(S.players.length, host, (id, mode) => { net.send({ t: 'play', id, mode }); sfx('tap'); }, draw),
+      h('div.row.foot', null, h('button.link', { onclick: menu }, 'Menü'), host && h('button.link', { onclick: () => net.send({ t: 'tolobby' }) }, 'Zurück in die Lobby')));
+    requestAnimationFrame(() => { panel.scrollTop = old; }); return [panel];
   });
 }
 function qr(link) {
@@ -219,30 +254,26 @@ async function share(link) {
   try { await navigator.clipboard.writeText(link); toast('Link kopiert.'); } catch { invite(link); }
 }
 function leave() { net.send({ t: 'leave' }); goHome(); }
-function help() {
-  const f = (c, t, x) => h('li', null, h('i.dot', { style: { '--c': c } }), h('span', null, h('b', null, t), ` ${x}`));
-  sheet('So wird gespielt', h('div.stack.help', null, h('p', null, `Reihum würfelt ihr und lauft über das Brett. Wer an Karl vorbeikommt, kann für ${RULES.crownPrice} Taler eine Krone kaufen. Danach zieht Karl um.`),
-    h('p', null, 'Nach jeder Runde spielt ihr ein Minispiel. Dort gibt es die meisten Taler. Am Ende gewinnt, wer die meisten Kronen hat.'),
-    h('ul', null, f('#2b6bf3', 'Plus:', '3 Taler dazu.'), f('#ef3340', 'Minus:', '3 Taler weg.'), f('#ffc21a', 'Ausrufezeichen:', 'Hier passiert etwas, das es nur in dieser Welt gibt.'), f('#1fa84a', 'Geschenk:', 'ein Item für deinen nächsten Zug.'), f('#9333ea', 'Krone:', 'Karl entscheidet. Das kann gut ausgehen.')),
-    h('p', null, 'In den letzten zwei Runden zählen Plus und Minus doppelt. Zum Schluss vergibt Karl drei Ehrenkronen.')));
-}
 
 // ---------- Brett ----------
 function board() {
   const v = showBoard(S.world, S.code); if (v.mode === 'attract') { v.mode = 'play'; v.focus = null; v.active = S.turn; v.cut = undefined; }
   if (S.turn && v.active !== S.turn && !v.focus) v.active = S.turn;
-  v.sync(S.players, { crown: S.crown, flood: S.flood, passage: S.passage });
+  v.sync(S.players, { crown: S.crown, flood: S.flood, passage: S.passage, hot: S.hot, round: S.round, rounds: S.rounds, stands: S.stands });
+  const mine = P(me); if (mine) hoechst('maxTaler', mine.coins);
   drawHud(); drawDock();
 }
 function drawHud() {
-  const arena = S.phase === 'mgPlay';
-  region(hud, [S.players.map((p) => [p.id, p.name, p.color, p.coins, p.crowns, p.online, p.av, p.place, p.items.length]), S.turn, S.round, S.phase, S.mg?.key, S.order, soundOn(), v3()?.over], () => {
-    const list = S.order.length ? S.order.map(P).filter(Boolean) : S.players;
-    return [h('div.bar', null, h('span.round', null, arena ? MINIGAMES[S.mg.id].name : S.round ? `Runde ${S.round} von ${S.rounds}` : worldById(S.world).name),
-      arena ? h('span.time') : h('button.ico', { 'aria-label': 'Karte zeigen', 'aria-pressed': String(!!v3()?.over), onclick: () => { v3().overview(!v3().over); hud._key = ''; drawHud(); } , html: icon.karte }),
+  const arena = S.phase === 'mgPlay', mg = S.mg;
+  region(hud, [S.players.map((p) => [p.id, p.name, p.color, p.coins, p.crowns, p.online, p.av, p.place, p.items, p.team, p.cursed, p.half]), S.turn, S.round, S.phase, mg?.key, S.order, v3()?.over], () => {
+    const list = arena ? mg.pids.map(P).filter(Boolean) : S.order.length ? S.order.map(P).filter(Boolean) : S.players;
+    return [h('div.bar', null, h('span.round', null, arena ? MINIGAMES[mg.id].name : S.round ? `Runde ${S.round} von ${S.rounds}` : worldById(S.world).name),
+      arena ? h('span.time') : [h('button.ico', { 'aria-label': 'Alle Spieler und Items', onclick: overview, html: icon.leute }), h('button.ico', { 'aria-label': 'Karte zeigen', 'aria-pressed': String(!!v3()?.over), onclick: () => { v3().overview(!v3().over); hud._key = ''; drawHud(); }, html: icon.karte })],
       h('button.ico', { 'aria-label': 'Menü', onclick: menu, html: icon.menue })),
-    h(`div.chips${list.length > 4 ? '.many' : ''}`, null, list.map((p) => h(`button.chip${p.id === S.turn && !arena ? '.now' : ''}${p.online ? '' : '.off'}${p.id === me ? '.me' : ''}`, { style: { '--c': colorHex(p.color) }, 'aria-label': `${p.name}, Platz ${p.place}`, 'data-chip': p.id, onclick: () => !arena && whoIs(p.id) }, face(p),
-      arena ? h('span.score', { 'data-score': p.id }, '0') : h('span.nums', null, amount('krone', p.crowns), amount('taler', p.coins)))))];
+    h(`div.chips${list.length > 4 ? '.many' : ''}${arena ? '.arena' : ''}`, null, list.map((p) => { const team = arena ? ['t', 'o'].includes(mg.mode) && mg.teams[p.id] : p.team; return h(`button.chip${p.id === S.turn && !arena ? '.now' : ''}${p.online ? '' : '.off'}${p.id === me ? '.me' : ''}${team ? '.farbig' : ''}`, { style: { '--c': colorHex(p.color), ...(team && { '--t': TEAMS[team].hex }) }, 'aria-label': `${p.name}, Platz ${p.place}, ${p.items.length ? p.items.map((i) => ITEMS[i].name).join(', ') : 'keine Items'}`, 'data-chip': p.id, onclick: () => !arena && whoIs(p.id) }, face(p),
+      arena ? h('span.score', { 'data-score': p.id }, '0') : h('span.nums', null, amount('krone', p.crowns), amount('taler', p.coins)),
+      !arena && h('span.taschen', null, Array.from({ length: RULES.maxItems }, (_, i) => h('i', { html: p.items[i] ? itemIcon[p.items[i]] : '' }))), !arena && p.cursed && h('i.fluch', { html: itemIcon.fluch, title: 'Verflucht' }), !arena && p.half && h('i.fluch', { html: icon.klee, title: 'Krone zum halben Preis' })); })),
+    arena && h('div', { id: 'lage' })];
   });
 }
 const v3 = () => (stage.view === boardView ? boardView : null);
@@ -252,33 +283,46 @@ function whoIs(pid) {
     p.items.length ? h('div.itemlist', null, p.items.map((i) => h('div', null, h('i', { html: itemIcon[i] }), h('span', null, h('b', null, ITEMS[i].name), ITEMS[i].text)))) : h('p.center', null, 'Keine Items in der Tasche.'),
     (mine || isHost()) && h('button.btn.alt', { onclick: (e) => { e.target.closest('.shade').querySelector('.x').click(); editProfile(pid); } }, mine ? 'Mein Foto ändern' : 'Foto ändern')));
 }
+/** Alle auf einen Blick: Kronen, Taler, gewonnene Minispiele, Items. */
+let refreshOverview = null;
+function overview() {
+  const box = h('div.stack'), draw = () => box.replaceChildren(h('ol.ranks.alle', null, [...S.players].sort((a, b) => a.place - b.place).map((p) => h(`li${p.id === me ? '.me' : ''}`, null, h('b.pl', null, `${p.place}.`), face(p), h('div.grow', null, h('b', null, p.name), h('div.mini', null, amount('krone', p.crowns), amount('taler', p.coins), h('span', null, `${p.won} ${p.won === 1 ? 'Minispiel' : 'Minispiele'}`)), h('div.mini', null, p.items.length ? p.items.map((i) => h('span.ding', null, h('i', { html: itemIcon[i] }), ITEMS[i].name)) : h('span', null, 'Tasche leer'), p.cursed && h('span.ding', null, 'verflucht'), p.half && h('span.ding', null, 'Krone zum halben Preis')))))));
+  draw(); const close = sheet('Alle im Überblick', box, () => { refreshOverview = null; });
+  refreshOverview = (end) => (end ? close() : draw());
+}
 function menu() {
-  const b = (t, f, c = '') => h(`button.btn.alt.big${c}`, { onclick: () => { close(); f(); } }, t);
-  const close = sheet('Pause? Gibt’s nicht.', h('div.stack', null, b(soundOn() ? 'Ton ausschalten' : 'Ton einschalten', () => { setSound(!soundOn()); if (soundOn()) sfx('coin'); }),
-    me && b('Mein Foto ändern', () => editProfile(me)), b('Leute einladen und zuschauen lassen', () => invite(`${location.origin}/${S.code}`)), b('So wird gespielt', help),
-    isHost() && S.phase !== 'lobby' && b('Partie abbrechen, zurück zur Lobby', () => { const c2 = sheet('Partie wirklich abbrechen?', h('div.stack', null, h('p', null, 'Der Spielstand geht verloren. Alle landen wieder in der Lobby.'), h('button.btn.big', { onclick: () => { c2(); net.send({ t: 'tolobby' }); } }, 'Partie abbrechen'), h('button.btn.alt.big', { onclick: () => c2() }, 'Weiterspielen'))); }, '.danger'),
+  const b = (t, f, c = '') => h(`button.btn.alt.big${c}`, { onclick: () => { close(); f(); } }, t), brett = S.play === 'brett';
+  const close = sheet('Pause? Gibt’s nicht.', h('div.stack', null, regler(),
+    me && b('Mein Foto ändern', () => editProfile(me)), b('Leute einladen und zuschauen lassen', () => invite(`${location.origin}/${S.code}`)), b('So wird gespielt', hilfe), b('Statistik und Erfolge', () => rekorde()),
+    isHost() && S.phase !== 'lobby' && b('Abbrechen, zurück zur Lobby', () => { const c2 = sheet('Wirklich abbrechen?', h('div.stack', null, h('p', null, brett ? 'Alle landen wieder in der Lobby. Der Stand vom Anfang dieser Runde bleibt auf euren Handys. Auf der Startseite könnt ihr die Partie später fortsetzen.' : 'Alle landen wieder in der Lobby.'), h('button.btn.big', { onclick: () => { c2(); net.send({ t: 'tolobby' }); } }, 'Abbrechen'), h('button.btn.alt.big', { onclick: () => c2() }, 'Weiterspielen'))); }, '.danger'),
     b(me ? 'Raum verlassen' : 'Nicht mehr zuschauen', leave, '.danger'), legal()));
 }
 
-
+const DOING = { roll: 'ist am Zug', path: 'sucht einen Weg aus', crown: 'steht vor der Krone', number: 'wünscht sich eine Zahl', target: 'sucht jemanden aus', shop: 'geht einkaufen', drop: 'räumt die Tasche auf' };
+const ASK = { klau: 'Wem willst du Taler klauen?', magnet: 'Wen soll der Magnet treffen?', fluch: 'Wen willst du verfluchen?', tausch: 'Mit wem willst du tauschen?', duell: 'Wen forderst du heraus?' };
 function drawDock() {
   const q = S.prompt, mine = q && q.pid === me, who = P(q?.pid ?? S.turn);
 
-  region(dock, [q?.id, mine, S.turn, !!me, who?.name], () => {
+  const skip = me && !q && (isHost() || S.turn === me || P(S.turn)?.bot);
+  region(dock, [q?.id, mine, S.turn, !!me, who?.name, skip, P(me)?.items], () => {
     const ans = (v) => () => { net.send({ t: 'ans', id: q.id, v }); sfx('tap'); dock.classList.add('sent'); };
     dock.classList.remove('sent');
     const timer = q && h('div.timer', null, h('i', { style: { animationDuration: `${q.left}ms` } }));
     const react = me && h('div.reacts', null, REACTIONS.map((r) => h('button', { 'aria-label': `Reaktion ${r}`, onclick: () => { net.send({ t: 'react', r }); } }, r)));
+    const bag = me && h('div.tasche', { 'aria-label': 'Deine Items' }, Array.from({ length: RULES.maxItems }, (_, i) => { const it = P(me)?.items[i]; return it ? h('button', { 'aria-label': ITEMS[it].name, html: itemIcon[it], onclick: () => toast(`${ITEMS[it].name.replace('\u00ad', '')}: ${ITEMS[it].text}`) }) : h('i'); }));
     if (!mine) {
-      const doing = !who ? '' : q ? { roll: 'ist am Zug', path: 'sucht einen Weg aus', crown: 'steht vor der Krone', number: 'wünscht sich eine Zahl', target: 'sucht ein Opfer' }[q.kind] : 'ist unterwegs';
-      return [h('div.turnline', null, who ? [face(who), h('span', null, h('b', null, who.id === me ? 'Du' : who.name), ` ${who.id === me ? (q ? '' : 'bist unterwegs') : doing}`)] : h('span', null, 'Gleich geht es weiter')), react];
+      const doing = !who ? '' : q ? DOING[q.kind] : 'ist unterwegs';
+      return [h('div.turnline', null, who ? [face(who), h('span', null, h('b', null, who.id === me ? 'Du' : who.name), ` ${who.id === me ? 'bist unterwegs' : doing}`)] : h('span', null, 'Gleich geht es weiter'), skip && h('button.ico', { 'aria-label': 'Animation überspringen', title: 'Überspringen', html: icon.weiter, onclick: () => net.send({ t: 'skip' }) })), h('div.unten', null, bag, react)];
     }
-    if (q.kind === 'roll') return [timer, h('div.rollrow', null, h('div.items', null, q.data.items.length ? q.data.items.map((it, i) => h('button.item', { onclick: ans(i), 'aria-label': `${ITEMS[it].name} einsetzen. ${ITEMS[it].text}` }, h('i', { html: itemIcon[it] }), h('span', null, ITEMS[it].name))) : h('p', null, 'Du bist dran!')),
-      h('button.rollbtn', { onclick: ans('roll') }, h('i', { html: icon.wuerfel }), q.data.dice > 1 ? '2× würfeln' : 'Würfeln'))];
+    const zurueck = (t) => h('button.btn.alt', { onclick: ans(-1) }, t);
+    if (q.kind === 'shop') return [timer, h('p.ask', null, q.data.passing ? 'Ein Verkaufsstand! Magst du etwas?' : 'Was darf es sein?'), h('div.waren', null, q.data.offers.map((o, i) => h(`button${o.off ? '.rabatt' : ''}`, { disabled: o.sold || o.price > P(me).coins, onclick: ans(i) }, h('i', { html: itemIcon[o.item] }), h('b', null, ITEMS[o.item].name), h('span', null, ITEMS[o.item].text), o.sold ? h('em', null, 'Verkauft') : amount('taler', o.price), o.off && !o.sold && h('u', null, 'Halber Preis')))), zurueck('Nichts kaufen')];
+    if (q.kind === 'drop') return [timer, h('p.ask', null, 'Deine Tasche ist voll. Was gibst du ab?'), h('div.waren.vier', null, q.data.items.map((id, i) => h('button', { onclick: ans(i) }, h('i', { html: itemIcon[id] }), h('b', null, ITEMS[id].name), h('span', null, ITEMS[id].text))))];
+    if (q.kind === 'roll') return [timer, h('div.rollrow', null, h('div.items', null, q.data.items.length ? q.data.items.map((it, i) => h('button.item', { onclick: ITEMS[it].passive ? () => toast('Das Schutzschild wirkt von selbst, sobald dir etwas passiert.') : ans(i), 'aria-label': `${ITEMS[it].name}${ITEMS[it].passive ? '' : ' einsetzen'}. ${ITEMS[it].text}` }, h('i', { html: itemIcon[it] }), h('span', null, ITEMS[it].name), ITEMS[it].passive && h('em', null, 'wirkt von selbst'))) : h('p', null, 'Du bist dran!')),
+      h('button.rollbtn', { onclick: ans('roll') }, h('i', { html: icon.wuerfel }), q.data.dice > 1 ? `${q.data.dice}× würfeln` : 'Würfeln', q.data.bonus ? h('small', null, `+${q.data.bonus} Felder`) : q.data.max < RULES.dice && h('small', null, `nur 1 bis ${q.data.max}`)))];
     if (q.kind === 'path') return [timer, h('p.ask', null, `Wohin? Noch ${q.data.left} ${q.data.left === 1 ? 'Schritt' : 'Schritte'}`), h('div.row', null, q.data.all.map((o) => h('button.btn.path', { disabled: !!o.blocked, onclick: ans(o.to) }, h('b', null, o.label), h('span', null, o.blocked ?? `Krone in ${o.crown}${o.toll ? `, kostet ${o.toll} Taler` : ''}`))))];
     if (q.kind === 'crown') return [timer, h('p.ask', null, `Eine Krone für ${q.data.price} Taler?`), h('div.row', null, h('button.btn.big', { onclick: ans(true) }, h('i', { html: icon.krone }), 'Krone kaufen'), h('button.btn.alt', { onclick: ans(false) }, 'Nein'))];
-    if (q.kind === 'number') return [timer, h('p.ask', null, 'Wie weit willst du laufen?'), h('div.nums10', null, Array.from({ length: RULES.dice }, (_, i) => h('button.btn', { onclick: ans(i + 1) }, String(i + 1))))];
-    return [timer, h('p.ask', null, q.data.item === 'klau' ? 'Wem willst du Taler klauen?' : 'Mit wem willst du tauschen?'), h('div.targets', null, q.data.pids.map((id) => { const p = P(id); return h('button', { onclick: ans(id) }, face(p), h('span', null, p.name), q.data.item === 'klau' && amount('taler', p.coins)); }))];
+    if (q.kind === 'number') return [timer, h('p.ask', null, 'Wie weit willst du laufen?'), h('div.nums10', null, Array.from({ length: q.data.max }, (_, i) => h('button.btn', { onclick: ans(i + 1) }, String(i + 1))))];
+    return [timer, h('p.ask', null, ASK[q.data.item] ?? 'Wen suchst du dir aus?'), h('div.targets', null, q.data.pids.map((id) => { const p = P(id); return h('button', { onclick: ans(id) }, face(p), h('span', null, p.name), q.data.item === 'fluch' ? amount('krone', p.crowns) : q.data.item !== 'tausch' && amount('taler', p.coins)); }))];
   });
 }
 
@@ -286,9 +330,10 @@ function drawDock() {
 const later = (ms, f) => setTimeout(f, ms);
 function onEvent(m) {
   if (!S) return;
-  const v = v3(), p = P(m.pid);
+  const v = v3(), p = P(m.pid), mein = m.pid === me;
   switch (m.e) {
     case 'say': return say(m.text);
+    case 'skip': for (const e of pop.querySelectorAll('.shade.soft, .banner')) e.remove(); floatEl.replaceChildren(); floats.clear(); stepEl = null; sayEl.className = ''; v?.skip?.(); return;
     case 'round': banner(`Runde ${m.n}`, m.n === m.of ? 'Die letzte!' : `von ${m.of}`); v?.look(null); return sfx('number');
     case 'turn':
       v?.follow(m.pid); if (v?.over) { v.overview(false); }
@@ -296,20 +341,27 @@ function onEvent(m) {
       return;
     case 'look': if (m.node !== undefined) v?.look(m.node); else v?.follow(m.pid ?? S.turn); return;
     case 'dice': v?.follow(m.pid); return dice(m);
-    case 'step': v?.follow(m.pid); v?.step(m.pid, m.to); steps(m); return sfx('hop');
-    case 'land': stepEl?.remove(); stepEl = null; return;
+    case 'step': if (mein) weg++; v?.follow(m.pid); v?.step(m.pid, m.to, m.hot); steps(m); return sfx('hop');
+    case 'land': stepEl?.remove(); stepEl = null; if (mein && weg) { zaehle('felder', weg); weg = 0; } v?.landed?.(m.pid, m.type); if (m.type === 'pech') sfx('pech'); else if (m.type === 'glueck') sfx('glueck'); return;
+    case 'farbe': return void fly(m.pid, teamFarbe(m.team, m.los), m.los ? 1800 : 1000);
+    case 'slot': return slot(m, mein ? 'Was ist drin?' : `${p.name} zieht ein Item`);
+    case 'shop': v?.visit?.(m.node); return sfx('shop');
+    case 'block': flyIcon(m.pid, itemIcon.schild); v?.shield?.(m.pid); return sfx('schild');
+    case 'curse': flyIcon(m.pid, itemIcon.fluch); return sfx('fluch');
+    case 'duel': pop.replaceChildren(); return duell(face(P(m.a), '.large'), face(P(m.b), '.large'), P(m.a).name, P(m.b).name);
+    case 'lava': if (m.hot.length) { v?.overview(true); later(3600, () => v?.overview(false)); v?.erupt?.(); } return sfx(m.hot.length ? 'ausbruch' : 'gluck');
     case 'coins': if (!m.d) return; flyText(m.pid, `${m.d > 0 ? '+' : '−'}${Math.abs(m.d)}`, m.d > 0 ? 'plus' : 'minus'); bumpChip(m.pid); return sfx(m.d > 0 ? 'coin' : 'lose');
     case 'item': if (!m.quiet) flyIcon(m.pid, itemIcon[m.item]); return sfx('item');
-    case 'use': flyIcon(m.pid, itemIcon[m.item]); return sfx('whoosh');
+    case 'use': if (mein) zaehle('items'); flyIcon(m.pid, itemIcon[m.item]); return sfx('whoosh');
     case 'sad': return sfx('bad');
-    case 'tele': v?.tele(m.pid, m.to, m.style); if (['tunnel', 'warp', 'catapult', 'coaster'].includes(m.style)) v?.follow(m.pid); return sfx(m.style === 'wave' || m.style === 'slide' ? 'wave' : m.style === 'catapult' ? 'boom' : 'whoosh');
-    case 'rad': return luckyWheel(m, p);
+    case 'tele': v?.tele(m.pid, m.to, m.style); if (['tunnel', 'warp', 'catapult', 'coaster', 'ptero'].includes(m.style)) v?.follow(m.pid); return sfx(m.style === 'ptero' ? 'ptero' : m.style === 'wave' || m.style === 'slide' ? 'wave' : m.style === 'catapult' ? 'boom' : 'whoosh');
+    case 'rad': return luckyWheel(m, mein ? 'Du drehst das Glücksrad' : `${p.name} dreht das Glücksrad`);
     case 'tide': v?.overview(true); later(2400, () => v?.overview(false)); return sfx('wave');
     case 'gang': { const n = v?.board.nodes.find((q) => q.branch === m.open); if (n) v.look(n.id); return sfx('knarr'); }
     case 'spuk': v?.follow(m.from); v?.spook(m.from, m.to); return sfx('spuk');
-    case 'quake': v?.overview(true); later(2600, () => v?.overview(false)); return sfx('wave');
-    case 'crown': { const w = v?.pawns.get(m.pid); if (w) { const q = w.root.position; for (let i = 0; i < 4; i++) later(i * 260, () => v.burst.fire(q.x, q.y + 2, q.z, { n: 40 })); } sfx('crown'); return showCard(h('div.bigcard', null, h('i.spin', { html: icon.krone }), face(p, '.huge'), h('h2', null, m.pid === me ? 'Deine Krone!' : `${p.name} hat eine Krone!`)), 2700); }
-    case 'karl': return karlWheel(m, p);
+    case 'quake': v?.overview(true); later(2600, () => v?.overview(false)); v?.quake?.(); return sfx('beben');
+    case 'crown': { v?.crowned?.(m.pid); return kroenung(face(p, '.huge'), mein ? 'Deine Krone!' : `${p.name} hat eine Krone!`); }
+    case 'karl': return karte(m, { karl: mein ? 'Karl hat etwas für dich' : `Karl hat etwas für ${p.name}`, glueck: mein ? 'Du hast Glück!' : `${p.name} hat Glück!`, pech: mein ? 'So ein Pech!' : `${p.name} hat Pech!` }[m.art] ?? '');
     case 'award': bonus.push(m); sfx(m.pids.length ? 'crown' : 'bad'); return showCard(h('div.bigcard', null, h('i', { html: icon.krone }), h('h2', null, m.name), h('p', null, m.text), h('div.row.center', null, m.pids.length ? m.pids.map((id) => P(id) && h('div.winner', null, face(P(id), '.large'), P(id).name)) : 'Niemand. Karl behält die Krone.')), 3900);
     case 'react': if (p) flyText(m.pid, m.r, 'emoji'); return;
     case 'mgend': game?.over?.(); banner('Schluss!'); return sfx('end');
@@ -324,7 +376,6 @@ function banner(text, sub, p) {
   const el = h('div.banner', null, p && face(p, '.large'), h('b', null, text), sub && h('span', null, sub));
   pop.append(el); later(1500, () => el.remove());
 }
-function showCard(node, ms) { const el = h('div.shade.soft', null, node); pop.append(el); later(ms, () => el.remove()); return el; }
 
 const floats = new Set();
 function anchor(pid) {
@@ -342,55 +393,53 @@ const flyText = (pid, t, cls) => fly(pid, h(`div.fly.${cls}`, null, h('b', null,
 const flyIcon = (pid, svg) => fly(pid, h('div.fly.icon', null, h('b', { html: svg })), 1700);
 function bumpChip(pid) { const c = hud.querySelector(`[data-chip="${pid}"]`); if (c) { c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); } }
 
+let weg = 0;
+/** Der 3D-Würfel fällt aufs Brett, danach steht die Zahl groß über der Figur. Zusatzschritte werden sichtbar addiert. */
 function dice(m) {
-  const n = m.values.length, els = m.values.map(() => h('b', null, '?')), el = h('div.dice', null, els), f = fly(m.pid, el, n > 1 ? 2300 : 1700);
-  sfx('roll');
-  m.values.forEach((v, i) => {
-    const t = setInterval(() => { els[i].textContent = 1 + Math.floor(Math.random() * RULES.dice); }, 60);
-    later(850 + i * 350, () => { clearInterval(t); els[i].textContent = v; els[i].classList.add('set'); sfx('number'); });
-  });
-  if (n > 1) later(1650, () => { el.replaceChildren(h('b.set', null, String(m.total))); sfx('coin'); });
-  return f;
+  const n = m.values.length, one = calm ? 250 : 1150, gap = calm ? 300 : 650, el = h('div.zahl', null, h('b')), b = el.firstChild, all = one + (n - 1) * gap;
+  const set = (t, cls = '') => { if (!el.isConnected) return; b.textContent = t; el.className = `zahl ${cls}`; b.classList.remove('neu'); void b.offsetWidth; b.classList.add('neu'); };
+  v3()?.dice?.(m); sfx('roll'); fly(m.pid, el, 2450 + (n - 1) * 650 + (m.bonus ? 900 : 0));
+  m.values.forEach((v, i) => later(one + i * gap, () => { if (!el.isConnected) return; sfx('wurf'); set(m.values.slice(0, i + 1).join(' + ')); }));
+  if (n > 1) later(all + 420, () => { set(String(m.sum), 'summe'); if (el.isConnected) sfx('number'); });
+  if (m.bonus) { const t = all + (n > 1 ? 900 : 500); later(t, () => { set(`${m.sum} + ${m.bonus}`, 'plus'); if (el.isConnected) sfx('item'); }); later(t + 650, () => { set(String(m.total), 'summe'); if (el.isConnected) sfx('number'); }); }
 }
 let stepEl = null;
 function steps(m) {
   if (!stepEl || !stepEl.isConnected) { stepEl = h('div.steps'); const f = { pid: m.pid, el: stepEl }; floats.add(f); floatEl.append(stepEl); const el = stepEl, chk = setInterval(() => { if (!el.isConnected) { floats.delete(f); clearInterval(chk); } }, 500); }
   stepEl.textContent = m.left || ''; if (!m.left) later(350, () => { stepEl?.remove(); stepEl = null; });
 }
-function karlWheel(m, p) {
-  const rows = m.options.map((o) => h('li', null, o));
-  const card = showCard(h('div.bigcard.karlcard', null, h('i.karl', { html: karlSvg }), h('h2', null, p.id === me ? 'Karl hat etwas für dich' : `Karl hat etwas für ${p.name}`), h('ul', null, rows)), 5900);
-  const total = 18 + m.index; let i = 0;
-  const go = () => { if (!card.isConnected) return; rows.forEach((r, k) => { r.className = k === i % 6 ? 'on' : ''; }); sfx('tick'); if (i === total) { rows[m.index].className = 'on won'; return sfx('item'); } i++; later(60 + (i / total) ** 3 * 330, go); };
-  later(300, go);
-}
-
-/** Glücksrad: dreht sich so, dass das gezogene Feld unter dem Zeiger landet. */
-function luckyWheel(m, p) {
-  const n = m.values.length, step = 360 / n, cols = ['#ef3340', '#ffc21a', '#2b6bf3', '#1fa84a'], at = (a, r) => `${(100 + Math.sin((a * Math.PI) / 180) * r).toFixed(1)} ${(100 - Math.cos((a * Math.PI) / 180) * r).toFixed(1)}`;
-  const seg = m.values.map((v, i) => `<path d="M100 100 L${at((i - 0.5) * step, 92)} A92 92 0 0 1 ${at((i + 0.5) * step, 92)}Z" fill="${cols[i % 4]}"/><text transform="rotate(${i * step} 100 100)" x="100" y="38" text-anchor="middle" fill="${i % 4 === 1 ? '#1e1147' : '#fff'}" font-size="25" font-weight="800">${v > 0 ? '+' : '−'}${Math.abs(v)}</text>`).join('');
-  const wheel = h('div.turn', { html: `<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="99" fill="#1e1147"/>${seg}<circle cx="100" cy="100" r="15" fill="#fff"/></svg>` }), out = h('p', { 'aria-live': 'polite' }, ' ');
-  const card = showCard(h('div.bigcard.radcard', null, h('h2', null, p.id === me ? 'Du drehst das Glücksrad' : `${p.name} dreht das Glücksrad`), h('div.rad', null, wheel, h('i')), out), 5200);
-  later(60, () => { wheel.style.transform = `rotate(${1440 - m.index * step}deg)`; });
-  for (let i = 0, t = 0; i < 26; i++) { t += 45 + (i / 26) ** 3 * 330; if (t < 3200) later(t, () => card.isConnected && sfx('tick')); }
-  later(3400, () => { const v = m.values[m.index]; out.textContent = `${Math.abs(v)} Taler ${v > 0 ? 'gewonnen!' : 'verloren!'}`; sfx(v > 0 ? 'win' : 'bad'); });
-}
-
 // ---------- Minispiele ----------
+const teamNames = (t) => S.mg.pids.filter((id) => S.mg.teams[id] === t).map(P).filter(Boolean);
+/** Woher kommt das Minispiel und worum geht es? */
+function stakeText() {
+  const { stake, pids } = S.mg;
+  if (stake === 'duell') return `Duell: ${pids.map((id) => P(id)?.name).join(' gegen ')}. Es geht um ${RULES.duel} Taler.`;
+  if (stake === 'serie') return `Minispiel ${S.round} von ${S.rounds}. ${S.tally.wir !== undefined ? `Ihr ${S.tally.wir}, Karl ${S.tally.karl}` : `Rot ${S.tally.rot}, Blau ${S.tally.blau}`}`;
+  return stake === 'frei' ? 'Zum Üben und Spaßhaben' : `Minispiel nach Runde ${S.round}`;
+}
 function mgIntro() {
-  const g = MINIGAMES[S.mg.id], w = worldById(S.world);
+  const mg = S.mg, g = MINIGAMES[mg.id], w = worldById(S.world), play = mg.pids.includes(me), team = ['t', 'o'].includes(mg.mode);
   sayEl.className = ''; floatEl.replaceChildren(); floats.clear();
-  region(screen, ['intro', S.mg.key], () => [h('section.mg', null, h('p.where', null, g.world ? `Minispiel nur hier: ${w.name}` : 'Minispiel'), h('h2.mgname', null, g.name), h('div.art', { html: gameArt[S.mg.id] }), h('p.how', null, g.how), h('p.ctrl', null, g.control), h('div.readyrow', { id: 'readyrow' }),
-    me && h('button.btn.big', { id: 'readybtn', onclick: () => { net.send({ t: 'ready' }); sfx('good'); } }, 'Bereit'))]);
-  $('#readyrow').replaceChildren(...S.players.map((p) => h(`span${S.mg.ready.includes(p.id) ? '.ok' : ''}`, null, face(p))));
-  const b = $('#readybtn'); if (b && S.mg.ready.includes(me)) { b.disabled = true; b.textContent = 'Warte auf die anderen'; }
+  if (mg.reel && mg.reelLeft > 700) { region(screen, ['reel', mg.key], () => [minispielWalze(mg, mg.reelLeft, stakeText()), isHost() && h('button.btn.alt.ueber', { onclick: () => net.send({ t: 'skip' }) }, 'Überspringen')]); return; }
+  region(screen, ['intro', mg.key], () => {
+    const box = (id, cls, title, sub) => h(`div.lager${cls}`, null, h('b', null, title), h('div.readyrow', { 'data-lager': id }), sub && h('span', null, sub));
+    const mine = team && mg.teams[me], rolle = mine && mg.mode === 'o' && teamNames(mine).length === 1;
+    return [h('section.mg.vorstellung', null, h('p.where', null, stakeText()), h('h2.mgname', null, g.name), h('p.modus', null, mg.mode === 'c' ? 'Alle gemeinsam gegen Karl' : modeName(mg.mode, mg.teams)), h('div.art', { html: gameArt[mg.id] }),
+      h('p.how', null, g.how), h('p.ctrl', null, g.control),
+      mg.mode === 'c' && h('p.zielzeile', null, `Euer Ziel: ${mg.goal === 1 && g.unit === 'tor' ? 'Das Tor muss stehen bleiben' : g.unit === 'ziel' ? 'Alle kommen oben an' : g.modes.includes('c') ? `${mg.goal} ${g.what}` : `zusammen ${formatScore(mg.id, mg.goal)}`}`),
+      team ? h('div.lagerreihe', null, box('rot', '.rot', 'Team Rot'), h('i.gegen', { html: icon.schwerter }), box('blau', '.blau', 'Team Blau')) : box('alle', '', ''),
+      team && mg.mode === 'o' && h('p.small', null, rolle ? 'Du spielst allein gegen alle. Gewertet wird der Durchschnitt der anderen.' : 'Bei ungleichen Teams zählt der Durchschnitt.'),
+      play ? h('button.btn.big', { id: 'readybtn', onclick: () => { net.send({ t: 'ready' }); sfx('good'); } }, 'Bereit') : h('p.how', null, 'Du schaust zu.'))];
+  });
+  for (const el of screen.querySelectorAll('[data-lager]')) el.replaceChildren(...(el.dataset.lager === 'alle' ? mg.pids.map(P).filter(Boolean) : teamNames(el.dataset.lager)).map((p) => h(`span${mg.ready.includes(p.id) ? '.ok' : ''}`, null, face(p))));
+  const b = $('#readybtn'); if (b && mg.ready.includes(me)) { b.disabled = true; b.textContent = 'Warte auf die anderen'; }
 }
 
 function mgPlay() {
   if (game?.key === S.mg.key) { if (game.kind === 'arena') drawHud(); return; }
   endGame();
   const id = S.mg.id, g = MINIGAMES[id], startAt = Date.now() + (S.mg.startIn ?? 0), endAt = startAt + g.dur * 1000;
-  game = { key: S.mg.key, id, kind: g.kind, timers: [] };
+  pop.replaceChildren(); game = { key: S.mg.key, id, kind: g.kind, timers: [] };
   const cur = game, at = (t, f) => { const d = t - Date.now(); if (d > -300) cur.timers.push(setTimeout(f, Math.max(0, d))); };
   if (g.kind === 'arena') startArena(cur, id); else startSolo(cur, id, g, startAt, endAt);
   if (startAt - Date.now() > 300) {
@@ -411,34 +460,55 @@ function endGame() {
   game = null; stage.paused = false;
 }
 
+const LAUT = { coin: 'coin', boom: 'boom', bump: 'bump', dash: 'whoosh', pass: 'tick', hit: 'bad', wave: 'wave', flash: 'klick', slip: 'bad', pull: 'zieh', drop: 'fall', plate: 'klick', lock: 'riegel', nest: 'glueck', home: 'good', trap: 'fall', way: 'win', clang: 'schild', bust: 'crash', gate: 'boom', tug: 'plopp', got: 'plopp', zoom: 'whoosh', call: 'piep', zap: 'bad', pick: 'plopp', spill: 'fall', jet: 'wasser', wet: 'gluck', gem: 'glueck', dig: 'schaufel', steal: 'crown', catch: 'bad', hop: 'hop', lava: 'fall', crack: 'knack' };
+/** Diese Geräusche hört nur, wen es betrifft. */
+const NUR_ICH = new Set(['coin', 'bump', 'dash', 'ram', 'caught', 'slip', 'tug', 'zoom', 'pick', 'jet', 'dig', 'hop', 'zap', 'got', 'home', 'spill', 'wet', 'crack']);
+const UNITS = { taler: String, punkte: String, prozent: (v) => `${v} %`, sek: (v) => `${v.toFixed(1).replace('.', ',')} s`, runden: (v) => v.toFixed(1).replace('.', ',') };
 function startArena(cur, id) {
-  const inPlay = !!me && S.players.some((p) => p.id === me && !p.bot);
-  const view = new Arena3D(id, S.players, S.code, me, S.world, (e, w) => {
-    const snd = { coin: 'coin', boom: 'boom', bump: 'bump', dash: 'whoosh', pass: 'tick', hit: 'bad', wave: 'wave', ram: e.p === me ? 'coin' : 'bump', flash: 'klick', caught: e.p === me ? 'coin' : 'bad' }[e.e];
-    if (snd && (!['coin', 'bump', 'dash', 'ram', 'caught'].includes(e.e) || e.p === me || e.q === me)) sfx(snd);
-    if (e.e === 'coin' && e.p === me) flyText(me, `+${e.v}`, 'plus');
-    if (e.e === 'hit' && e.p === me) { flyText(me, '−3', 'minus'); navigator.vibrate?.(120); }
-    if (e.e === 'ram' && e.p === me) flyText(me, `+${e.v}`, 'plus');
-    if (e.e === 'caught' && e.p === me) flyText(e.q, '+1', 'plus');
-    if (e.e === 'caught' && e.q === me) { flyText(me, 'Erwischt!', 'minus'); navigator.vibrate?.(140); }
-    if (e.e === 'ram' && e.q === me) navigator.vibrate?.(90);
-    if (e.e === 'pass' && e.p === me) navigator.vibrate?.(80);
-    if (e.e === 'out') { if (e.p === me) { navigator.vibrate?.(200); banner('Du bist raus!'); sfx('lose'); } else if (w) say(`${P(e.p)?.name} ist raus.`); }
-  });
+  const mg = S.mg, g = MINIGAMES[id], list = mg.pids.map(P).filter(Boolean), team = ['t', 'o'].includes(mg.mode), inPlay = mg.pids.includes(me) && !P(me)?.bot, unit = UNITS[g.unit];
+  const view = new Arena3D(id, list, S.code, me, S.world, (e, w) => {
+    const mine = e.p === me || e.q === me, snd = e.e === 'ram' ? (e.p === me ? 'coin' : 'bump') : e.e === 'caught' ? (e.p === me ? 'coin' : 'bad') : LAUT[e.e];
+    if (snd && (!NUR_ICH.has(e.e) || mine || (g.unit === 'zug' && mg.teams[e.p] === mg.teams[me]))) sfx(snd);
+    const buzz = (n) => navigator.vibrate?.(n), plus = (t, who = me) => flyText(who, t, 'plus'), minus = (t) => flyText(me, t, 'minus');
+    if (e.p === me) {
+      if (['coin', 'ram', 'got', 'gem', 'bust'].includes(e.e) && e.v) plus(`+${e.v}`);
+      if (e.e === 'hit') { minus('−3'); buzz(120); }
+      if (e.e === 'catch') { minus(`−${e.v ?? 5}`); buzz(140); }
+      if (e.e === 'zap') { minus('−1'); buzz(90); }
+      if (e.e === 'spill') { minus('Hoppla!'); buzz(90); }
+      if (e.e === 'slip') minus('Zu früh!');
+      if (e.e === 'pull') { plus(e.v >= 2 ? 'Perfekt!' : 'Hau ruck!'); buzz(25); }
+      if (e.e === 'steal') plus('Deine Krone!');
+      if (e.e === 'trap') { minus('Falle!'); buzz(120); }
+      if (e.e === 'home') plus('Geschafft!');
+      if (e.e === 'dig' && !e.v) minus('Nichts');
+      if (e.e === 'caught') plus('+1', e.q);
+      if (e.e === 'wet') plus('+1');
+      if (e.e === 'pass') buzz(80);
+    }
+    if (e.q === me) { if (e.e === 'caught') { minus('Erwischt!'); buzz(140); } if (e.e === 'ram') buzz(90); if (e.e === 'wet') { minus('Nass!'); buzz(60); } if (e.e === 'steal') { minus('Geklaut!'); buzz(140); } }
+    if (e.e === 'out') { if (e.p === me) { buzz(200); banner('Du bist raus!'); sfx('lose'); } else if (w) say(`${P(e.p)?.name} ist raus.`); }
+  }, { mode: mg.mode, teams: mg.teams, goal: mg.goal });
   cur.view = view; stage.show(view); drawHud();
-  const onData = view.onData.bind(view);
+  const onData = view.onData.bind(view), avg = (l) => l.reduce((a, w) => a + w.score, 0) / (l.length || 1);
+  let shown = '';
   view.onData = (m) => {
     onData(m);
     for (const w of view.pawns) {
       const el = hud.querySelector(`[data-score="${w.id}"]`); if (!el) continue;
-      const t = ['talerregen', 'autoscooter', 'lichtaus'].includes(id) ? String(w.score) : id === 'rasenmaehen' ? `${w.score} %` : w.alive ? P(w.id)?.name ?? '' : 'raus';
+      const t = unit ? unit(w.score ?? 0) : w.alive || g.unit !== 'leben' ? P(w.id)?.name ?? '' : 'raus';
       if (el.textContent !== t) { el.textContent = t; el.closest('.chip').classList.toggle('off', !w.alive); }
     }
+    // Zwischenstand: erst das, was das Spiel selbst meldet, sonst die Summe der Teams
+    let st = view.status?.();
+    if (!st && unit && team) { const [r, b] = ['rot', 'blau'].map((k) => view.pawns.filter((w) => mg.teams[w.id] === k)), even = r.length === b.length && ['taler', 'punkte'].includes(g.unit), f = (l) => (even ? String(l.reduce((a, w) => a + w.score, 0)) : unit(Math.round(avg(l) * 10) / 10)).replace('.', ','); st = { teams: [f(r), f(b)] }; }
+    if (!st && unit && mg.mode === 'c') { const n = view.pawns.reduce((a, w) => a + w.score, 0); st = { text: `Zusammen ${unit(Math.round(n * 10) / 10)} von ${unit(mg.goal)}`, p: n / mg.goal }; }
+    const k = JSON.stringify(st ?? null), box = $('#lage');
+    if (box && (k !== shown || !box.firstChild)) { shown = k; box.replaceChildren(...(!st ? [] : st.teams ? [h('span.stand', null, h('b.rot', null, st.teams[0]), h('b.blau', null, st.teams[1]))] : [h('span.lage', { style: { '--p': `${Math.min(1, Math.max(0, st.p ?? 0)) * 100}%`, ...(st.c && { '--l': st.c }) } }, st.text)])); }
     const mine = view.pawns.find((w) => w.id === me), d = $('#dash');
     if (d && mine) { d.classList.toggle('wait', mine.cool > 0); d.disabled = !mine.alive; }
   };
-  const dash = /Knopf/.test(MINIGAMES[id].control);
-  region(screen, ['arena', cur.key], () => [inPlay && h('div.stickzone', { id: 'zone' }, h('div.stick', { id: 'stick' }, h('i'))), inPlay && dash && h('button.dash', { id: 'dash' }, { rasenmaehen: 'Vollgas', autoscooter: 'Vollgas', kartoffel: 'Sprint', kanonen: 'Sprint', lichtaus: 'Licht!' }[id] ?? 'Rempeln'), !inPlay && h('p.watching', null, 'Du schaust zu')]);
+  region(screen, ['arena', cur.key], () => [inPlay && h('div.stickzone', { id: 'zone' }, h('div.stick', { id: 'stick' }, h('i'))), inPlay && g.btn && h('button.dash', { id: 'dash' }, g.btn), !inPlay && h('p.watching', null, 'Du schaust zu')]);
   net.send({ t: 'full' });
   if (inPlay) cur.off = controls(cur);
 }
@@ -476,19 +546,20 @@ function controls(cur) {
 
 function startSolo(cur, id, g, startAt, endAt) {
   stage.paused = true;
-  const play = me && P(me) && !P(me).bot && !S.mg.live?.[me]?.done;
+  const mg = S.mg, list = mg.pids.map(P).filter(Boolean), team = ['t', 'o'].includes(mg.mode), tint = (p) => team && { '--t': TEAMS[mg.teams[p.id]].hex };
+  const play = mg.pids.includes(me) && !P(me)?.bot && !mg.live?.[me]?.done;
   const area = h('div.soloarea'), strip = h('div.strip');
   region(screen, ['solo', cur.key], () => [h(`section.solo.g-${id}`, null, h('div.bar', null, h('span.round', null, g.name), h('span.time')), strip, area)]);
-  const cells = S.players.map((p) => { const t = h('span', null, '–'); return { p, t, el: h('div', { style: { '--c': colorHex(p.color) } }, face(p), t) }; });
+  const cells = list.map((p) => { const t = h('span', null, '–'); return { p, t, el: h(`div${team ? '.farbig' : ''}`, { style: { '--c': colorHex(p.color), ...tint(p) } }, face(p), t) }; });
   strip.append(...cells.map((c) => c.el));
   const bars = () => {
-    const live = S.mg?.live || {}, rows = S.players.map((p) => ({ p, l: live[p.id] || { p: 0, s: null } }));
+    const live = S.mg?.live || {}, rows = list.map((p) => ({ p, l: live[p.id] || { p: 0, s: null } }));
     return rows.map(({ p, l }) => h('li', { style: { '--c': colorHex(p.color), '--p': `${Math.round((l.p || 0) * 100)}%` } }, face(p), h('div', null, h('b', null, p.name), h('i')), h('span', null, l.done && l.s !== null ? formatScore(id, l.s) : l.done ? 'fertig' : '…')));
   };
   let wait = null;
   const showWait = (score) => { area.replaceChildren(h('div.done', null, score !== null && h('div.stack.center', null, h('h2', null, 'Fertig!'), h('p.how', null, formatScore(id, score)), h('p', null, 'Die anderen spielen noch.')), wait = h('ul.bars', null, bars()))); };
   cur.live = (l) => {
-    for (const c of cells) { const v = l[c.p.id]; if (!v) continue; c.t.textContent = v.done ? '✓' : v.s === null ? '–' : ['time', 'daneben'].includes(g.score.unit) ? `${Math.round(v.p * 100)} %` : String(v.s); }
+    for (const c of cells) { const v = l[c.p.id]; if (!v) continue; c.t.textContent = v.done ? '✓' : v.s === null ? '–' : ['time', 'daneben', 'ms'].includes(g.score.unit) ? `${Math.round(v.p * 100)} %` : String(v.s); }
     if (wait?.isConnected) wait.replaceChildren(...bars());
     cur.solo?.live?.(l);
   };
@@ -510,23 +581,37 @@ function startSolo(cur, id, g, startAt, endAt) {
 }
 
 function mgResult() {
-  const g = MINIGAMES[S.mg.id];
-  region(screen, ['result', S.mg.key], () => {
-    const mine = S.mg.results.find((r) => r.pid === me);
-    sfx(mine?.place === 1 ? 'win' : 'item');
-    return [h('section.mg.results', null, h('h2.mgname', null, mine?.place === 1 && mine.score !== null ? 'Gewonnen!' : g.name), h('ol', null, S.mg.results.map((r, i) => { const p = P(r.pid); return h(`li${r.pid === me ? '.me' : ''}`, { style: { '--c': colorHex(p.color), '--i': i } }, h('b.pl', null, `${r.place}.`), face(p), h('div', null, h('b', null, p.name), h('span', null, r.text)), h('span.prize', null, `+${r.prize}`, h('i', { html: icon.taler }))); })))];
+  const mg = S.mg, g = MINIGAMES[mg.id], res = mg.results, team = ['t', 'o'].includes(mg.mode), win = res.filter((r) => r.place === 1 && r.score !== null && mg.win !== 'karl');
+  minispiel(mg, me);
+  if (stage.view?.kind !== mg.key) { const v = new Podium3D(S.players, res, S.code, S.world, { team: team || mg.mode === 'c', win: mg.mode === 'c' && mg.win === 'karl' ? [] : win.map((r) => r.pid), coins: mg.stake !== 'frei' && mg.stake !== 'serie' }); v.kind = mg.key; stage.show(v); boardView = null; pop.replaceChildren(); }
+  region(screen, ['result', mg.key, S.tally], () => {
+    const mine = res.find((r) => r.pid === me), ich = win.some((r) => r.pid === me);
+    sfx(!win.length ? 'pech' : 'win'); if (win.length) later(500, () => sfx('jubel'));
+    const n = win.map((r) => P(r.pid)?.name), title = mg.mode === 'c' ? (mg.win === 'alle' ? 'Gemeinsam geschafft!' : 'Karl war stärker') : team ? (mg.win === 'x' ? 'Unentschieden!' : `Team ${TEAMS[mg.win].name} gewinnt!`) : !win.length ? 'Niemand gewinnt' : ich && win.length === 1 ? 'Gewonnen!' : win.length > 1 ? `${n.slice(0, 3).join(' und ')} gewinnen!` : `${n[0]} gewinnt!`;
+    const zeile = mg.mode === 'c' ? `${mg.sum.alle}${g.unit === 'tor' || g.unit === 'ziel' ? '' : `, Ziel war ${mg.goal}`}` : team ? `Rot: ${mg.sum.rot}. Blau: ${mg.sum.blau}.` : g.name;
+    let row = 0;
+    return [h('h2.champ', null, title), h('section.panel.stack.ergebnis', null, h('p.center', null, h('b', null, zeile)), S.tally && h('p.center.serie', null, S.tally.wir !== undefined ? [h('b', null, `Ihr ${S.tally.wir}`), h('b', null, `Karl ${S.tally.karl}`)] : [h('b.rot', null, `Rot ${S.tally.rot}`), h('b.blau', null, `Blau ${S.tally.blau}`)]),
+      h('ol.ranks', null, res.map((r) => { const p = P(r.pid); return p && h(`li${r.pid === me ? '.me' : ''}${team ? '.farbig' : ''}`, { style: { '--i': row++, ...(team && { '--t': TEAMS[mg.teams[r.pid]].hex }) } }, mg.mode === 'f' && h('b.pl', null, `${r.place}.`), face(p), h('span.grow', null, p.name, h('em', null, r.text)), ['brett', 'duell'].includes(mg.stake) && h(`span.prize${r.prize > 0 ? '.gold' : ''}`, null, `${r.prize < 0 ? '−' : '+'}${Math.abs(r.prize)}`, h('i', { html: icon.taler }))); })),
+      isHost() && h('button.link.mitte', { onclick: () => net.send({ t: 'skip' }) }, 'Weiter'))];
   });
 }
 
 function final() {
-  if (stage.view?.kind !== S.code + S.final.length) { const v = new Podium3D(S.players, S.final, S.code, S.world); v.kind = S.code + S.final.length; stage.show(v); boardView = null; sfx('win'); pop.replaceChildren(); }
+  const brett = S.play === 'brett', T = S.tally;
+  if (stage.view?.kind !== S.code + S.final.length) { const first = S.final.filter((f) => f.place === 1).map((f) => f.pid), v = new Podium3D(S.players, S.final, S.code, S.world, { team: !brett, win: T && T.karl > T.wir ? [] : first, gross: true }); v.kind = S.code + S.final.length; stage.show(v); boardView = null; sfx('fanfare'); later(1100, () => sfx('jubel')); pop.replaceChildren(); }
+  partie(S, me); if (brett && gespeichert()?.code === S.code) store.del('partie');
   region(screen, ['final', isHost()], () => {
     const top = S.final.filter((f) => f.place === 1).map((f) => P(f.pid)?.name);
-    return [h('h2.champ', null, top.length > 1 ? `${top.join(' und ')} gewinnen!` : `${top[0]} gewinnt!`), h('section.panel.stack', null,
-      h('ol.ranks', null, S.final.map((f) => { const p = P(f.pid); return p && h(`li${p.id === me ? '.me' : ''}`, null, h('b.pl', null, `${f.place}.`), face(p), h('span.grow', null, p.name, bonus.filter((b) => b.pids.includes(p.id)).map((b) => h('em', null, b.name))), amount('krone', f.crowns), amount('taler', f.coins)); })),
-      isHost() ? h('button.btn.big', { onclick: () => net.send({ t: 'tolobby' }) }, 'Nochmal spielen') : h('p.center', null, me ? `${P(S.hostId)?.name ?? 'Jemand'} kann die nächste Partie starten.` : 'Gleich geht es zurück in die Lobby.'))];
+    const title = T?.wir !== undefined ? (T.wir > T.karl ? 'Ihr habt Karl besiegt!' : T.wir === T.karl ? 'Unentschieden gegen Karl!' : 'Karl gewinnt!') : T ? (T.rot === T.blau ? 'Unentschieden!' : `Team ${T.rot > T.blau ? 'Rot' : 'Blau'} gewinnt!`) : top.length > 1 ? `${top.join(' und ')} gewinnen!` : `${top[0]} gewinnt!`;
+    return [h('h2.champ', null, title), h('section.panel.stack', null, T && h('p.center.serie', null, T.wir !== undefined ? [h('b', null, `Ihr ${T.wir}`), h('b', null, `Karl ${T.karl}`)] : [h('b.rot', null, `Rot ${T.rot}`), h('b.blau', null, `Blau ${T.blau}`)]),
+      h('ol.ranks', null, S.final.map((f) => { const p = P(f.pid); return p && h(`li${p.id === me ? '.me' : ''}${T?.rot !== undefined ? '.farbig' : ''}`, { style: p.team ? { '--t': TEAMS[p.team].hex } : {} }, brett && h('b.pl', null, `${f.place}.`), face(p), h('span.grow', null, p.name, bonus.filter((b) => b.pids.includes(p.id)).map((b) => h('em', null, b.name)), !brett && h('em', null, `${f.won} ${f.won === 1 ? 'Minispiel' : 'Minispiele'} gewonnen`)), brett && amount('krone', f.crowns), brett && amount('taler', f.coins)); })),
+      isHost() ? h('button.btn.big', { onclick: () => net.send({ t: 'tolobby' }) }, 'Nochmal spielen') : h('p.center', null, me ? `${P(S.hostId)?.name ?? 'Jemand'} kann die nächste Partie starten.` : 'Gleich geht es zurück in die Lobby.'), me && h('button.link.mitte', { onclick: () => rekorde() }, 'Statistik und Erfolge'))];
   });
 }
+
+/** Neuer Erfolg: kleine Karte von oben, nacheinander. */
+let erfolgT = 0;
+onErfolg((e) => { const at = Math.max(Date.now() + 700, erfolgT); erfolgT = at + 3400; later(at - Date.now(), () => { const el = h('div.erfolg', { role: 'status' }, h('i', { html: icon.pokal }), h('span', null, h('b', null, `Erfolg: ${e.name}`), e.text)); document.body.append(el); sfx('glueck'); later(3200, () => el.remove()); }); });
 
 // ---------- Eingaben ----------
 addEventListener('pointerdown', unlock, { capture: true });

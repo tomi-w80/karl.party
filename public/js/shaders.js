@@ -288,6 +288,21 @@ export const iceMat = (radius) => extend(std(), 'ice', {
   bump: 'normal = kBump( normal, kUv, ( kRel.xy * 2.0 - 1.0 ) * ( 1.0 - kIce ), 1.0 );', rough: 'roughnessFactor = mix( 0.75, 0.16, kIce );',
   out: 'vec3 kR = inverseTransformDirection( reflect( - normalize( vViewPosition ), normal ), viewMatrix ); outgoingLight = mix( outgoingLight, kEnv( kR ), kIce * 0.16 );',
 });
+/** Lava: dunkle Kruste, darunter fließende Glut. */
+export const lavaMat = (scale = 0.09, o = {}) => extend(std({ roughness: 0.9, ...o }), `lava-${scale}`, {
+  pars: 'float kHot;',
+  color: `vec2 q = vW.xz * float( ${scale} ), fl = uTime * vec2( 0.006, 0.0035 ); vec4 a = texture2D( uNoise, q + fl ), b = texture2D( uNoise, q * 2.3 - fl * 1.7 + a.rg * 0.12 ); float v = abs( a.r - b.g );
+    kHot = 1.0 - ss( 0.02, 0.24, v ); kHot = max( kHot, ss( 0.62, 0.85, b.r ) * 0.8 ) * ( 0.82 + 0.18 * sin( uTime * 1.7 + a.g * 20.0 ) ); diffuseColor.rgb = mix( vec3( 0.045, 0.02, 0.018 ), vec3( 0.5, 0.06, 0.01 ), kHot );`,
+  light: 'totalEmissiveRadiance += mix( vec3( 0.16, 0.012, 0.0 ), mix( vec3( 1.1, 0.16, 0.01 ), vec3( 1.7, 0.85, 0.2 ), ss( 0.55, 1.0, kHot ) ), ss( 0.05, 0.75, kHot ) );',
+});
+/** Fahne, die am linken Rand befestigt ist. */
+export const flagMat = (o = {}) => extend(std({ side: THREE.DoubleSide, ...o }), 'fahne', { vert: 'float kX = position.x; vec3 kO = modelMatrix[3].xyz; transformed.z += ( sin( uTime * 5.2 - kX * 5.0 + kO.x ) * 0.11 + sin( uTime * 8.3 - kX * 9.0 + kO.z ) * 0.03 ) * min( 1.0, kX * 1.6 ); transformed.y -= kX * kX * 0.1;' });
+/** Seifenblase für das Schutzschild. */
+export const bubbleMat = () => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uA: { value: 1 } },
+  vertexShader: 'varying vec3 n, v; void main() { vec4 p = modelViewMatrix * vec4( position, 1.0 ); n = normalize( normalMatrix * normal ); v = normalize( - p.xyz ); gl_Position = projectionMatrix * p; }',
+  fragmentShader: 'varying vec3 n, v; uniform float uA; void main() { float f = pow( 1.0 - abs( dot( normalize( n ), normalize( v ) ) ), 2.0 ); gl_FragColor = vec4( mix( vec3( 0.15, 0.45, 1.0 ), vec3( 0.7, 1.0, 0.95 ), f ) * ( 0.12 + f ) * uA, 1.0 ); }',
+});
 /** Boden mit Material aus dem Stapel; map oder color färben ihn ein. */
 export const floorMat = (o, layer = L.grass, scale = 0.5, gain = 1) => extend(std(o), `floor-${layer}-${scale}-${gain}`, {
   pars: 'vec4 kRel; vec2 kUv;',

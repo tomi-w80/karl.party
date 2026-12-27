@@ -3,6 +3,7 @@
 //   snap(a, m, full) Übertragung · score(a, p) Endstand
 // a = Arena (server/arena.js). m.o sind bewegliche Dinge: [Nummer, Art, x, z, Zusatz].
 import { HW, HH, R } from './arena.js';
+import { FARBEN } from '../shared/rules.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -17,7 +18,7 @@ function clear(a, list, gap, m = 0.9) {
   return best;
 }
 const line = (a) => a.ps.forEach((p, i) => { const n = a.ps.length; p.x = ((i + 0.5) / n - 0.5) * Math.min(8.6, n * 1.6); p.z = 6.4; });
-export const FARBEN = [['Rot', '#ef3340'], ['Blau', '#2b6bf3'], ['Gelb', '#ffc21a'], ['Grün', '#1fa84a'], ['Lila', '#9333ea']];
+export { FARBEN };
 
 export const MODES = {
   // ---------- Seilziehen: im Takt drücken ----------

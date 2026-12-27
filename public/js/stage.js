@@ -140,15 +140,15 @@ export function sky(top, bottom) {
 
 /** Sonne und Himmelslicht einer Welt. */
 export function lights(scene, w, span = 16) {
-  const space = !w.ground, [color, power] = w.sun;
-  scene.add(new THREE.HemisphereLight(space ? '#8f86d8' : new THREE.Color(w.sky[0]).lerp(new THREE.Color('#ffffff'), 0.45), space ? '#3a2f6a' : w.sea.kind === 'clouds' ? '#c4d2e4' : '#8c8468', space ? 1.5 : 1.9 * (w.dusk ?? 1)));
+  const space = !w.ground, [color, power] = w.sun; SUN.set(-9, 14, 10).normalize();
+  const hemi = new THREE.HemisphereLight(space ? '#8f86d8' : new THREE.Color(w.sky[0]).lerp(new THREE.Color('#ffffff'), 0.45), space ? '#3a2f6a' : w.sea.kind === 'clouds' ? '#c4d2e4' : '#8c8468', space ? 1.5 : 1.9 * (w.dusk ?? 1)); scene.add(hemi);
   const sun = new THREE.DirectionalLight(color, power);
   sun.position.copy(SUN).multiplyScalar(30);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 1, far: 62 });
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; sun.shadow.radius = 2;
-  scene.add(sun, sun.target); setSky(w.sky[0], w.sky[1], color);
+  sun.hemi = hemi; scene.add(sun, sun.target); setSky(w.sky[0], w.sky[1], color);
   return sun;
 }
 

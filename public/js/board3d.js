@@ -5,26 +5,14 @@ import { rng } from '/shared/rules.js';
 import { prop, crowd, mat, sky, lights, disposeScene, Pawn, Burst, calm } from './stage.js';
 import { decorate } from './props.js';
 import { terrainMat, heightMap, surroundings, nebula, beam, lacquer, ghostMat } from './shaders.js';
-import { ready } from './models.js';
-import { INK } from './art.js';
+import { ready, load } from './models.js';
+import { tileCanvas } from './tiles.js';
+import { Beiwerk } from './beiwerk.js';
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const TILE = { start: ['#ffffff', INK], plus: ['#2b6bf3', '#fff'], minus: ['#ef3340', '#fff'], event: ['#ffc21a', INK], item: ['#1fa84a', '#fff'], karl: ['#9333ea', '#ffc21a'] };
 
 function tileTexture(type) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d'), [bg, fg] = TILE[type];
-  g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128);
-  g.fillStyle = bg; g.beginPath(); g.arc(64, 64, 55, 0, 7); g.fill();
-  g.strokeStyle = g.fillStyle = fg; g.lineWidth = 16; g.lineCap = g.lineJoin = 'round';
-  g.beginPath();
-  if (type === 'plus') { g.moveTo(64, 38); g.lineTo(64, 90); g.moveTo(38, 64); g.lineTo(90, 64); g.stroke(); }
-  if (type === 'minus') { g.moveTo(38, 64); g.lineTo(90, 64); g.stroke(); }
-  if (type === 'event') { g.font = '900 88px "Rubik Variable", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', 64, 70); }
-  if (type === 'item') { g.lineWidth = 9; g.strokeRect(38, 58, 52, 34); g.strokeRect(33, 42, 62, 16); g.moveTo(64, 42); g.lineTo(64, 92); g.stroke(); g.beginPath(); g.ellipse(52, 33, 11, 7, 0.5, 0, 7); g.ellipse(76, 33, 11, 7, -0.5, 0, 7); g.stroke(); }
-  if (type === 'karl') { g.moveTo(32, 88); g.lineTo(26, 42); g.lineTo(48, 60); g.lineTo(64, 34); g.lineTo(80, 60); g.lineTo(102, 42); g.lineTo(96, 88); g.closePath(); g.fill(); }
-  if (type === 'start') { g.lineWidth = 9; g.moveTo(46, 98); g.lineTo(46, 32); g.stroke(); g.fillStyle = '#ef3340'; g.fillRect(50, 32, 46, 32); g.fillStyle = '#fff'; g.fillRect(50, 32, 15, 16); g.fillRect(80, 32, 16, 16); g.fillRect(65, 48, 15, 16); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const t = new THREE.CanvasTexture(tileCanvas(type)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
 
@@ -37,12 +25,13 @@ export class Board3D {
     this.scene.background = sky(...w.sky);
     if (w.ground) this.scene.fog = new THREE.Fog(w.sky[1], 38, 80);
     this.camera = new THREE.PerspectiveCamera(42, 1, 1, 330);
-    lights(this.scene, w, 20); this.ready = ready(worldId);
+    this.sun = lights(this.scene, w, 20); this.ready = Promise.all([ready(worldId), load(`stand_${worldId}`)]);
     this.anim = []; this.pawns = new Map(); this.t = 0;
     this.rand = rng(worldId.length * 977 + 13);
     if (w.ground) this.terrain(); else this.scene.add(nebula());
-    this.tiles();
-    decorate[worldId]({ scene: this.scene, rand: this.rand, height: (x, z) => this.height(x, z), spots: (n, o) => this.spots(n, o), carpet: (n, o) => this.carpet(n, o), keep: (...list) => { this.used = list; }, anim: this.anim, board: this.board, w, doors: this.doors = [] });
+    this.tiles(); this.stalls();
+    decorate[worldId]({ scene: this.scene, rand: this.rand, height: (x, z) => this.height(x, z), spots: (n, o) => this.spots(n, o), carpet: (n, o) => this.carpet(n, o), keep: (...list) => { this.used = [...this.stallAt, ...list]; }, anim: this.anim, board: Object.assign(this.board, { crater: null, rage: null }), w, doors: this.doors = [] });
+    this.crater = this.board.crater; this.volcano = this.board.rage;
     this.crown = new THREE.Group();
     this.crownM = new THREE.Group(); const gold = prop('allgemein/krone'); gold.scale.setScalar(1.7); this.crownM.add(gold);
     this.karl = prop('allgemein/karl'); this.karl.scale.setScalar(0.95);
@@ -103,7 +92,7 @@ export class Board3D {
     if (watery) this.anim.push((dt, t) => { this.sea.position.y += (this.seaTo + Math.sin(t * 0.9) * 0.05 - this.sea.position.y) * Math.min(1, dt * 1.4); });
   }
   spots(n, { min = 1.4, lo = 0.8, hi = 1.15, test = null, face = false, tall = false } = {}) {
-    this.used ??= [];
+    this.used ??= [...this.stallAt];
     const out = [], pts = this.pathPts();
     for (let tries = 0; out.length < n && tries < n * 40; tries++) {
       const x = this.rand.range(-16.5, 16.5), z = this.rand.range(-13, 12.5);
@@ -174,7 +163,7 @@ export class Board3D {
 
   // ---------- Figuren ----------
   /** Gleicht die Figuren mit dem Spielstand ab. */
-  sync(players, { crown = null, flood = false, passage = null } = {}) {
+  sync(players, { crown = null, flood = false, passage = null, hot = null, round = 0, rounds = 1, stands = null } = {}) {
     const ids = new Set(players.map((p) => p.id));
     for (const [id, pw] of this.pawns) if (!ids.has(id)) { this.derail(pw.q[0]); this.scene.remove(pw.root); pw.dispose(); this.pawns.delete(id); }
     const best = Math.min(...players.map((p) => p.place));
@@ -193,6 +182,9 @@ export class Board3D {
     if (crown !== null && crown !== this.crownAt) this.setCrown(crown);
     if (crown === null) { this.crown.visible = false; this.crownAt = null; }
     for (const d of this.doors) d.open = this.mode !== 'attract' && d.branch === passage;
+    if (hot) this.setHot(hot);
+    if (stands) this.sale(stands);
+    this.daytime(round > 0 ? (round - 1) / Math.max(1, rounds - 1) : 0.4);
     if (this.sea && this.w.sea.flood !== undefined) this.seaTo = flood ? this.w.sea.flood : this.w.sea.y;
   }
   slot(w, _n) {
@@ -206,7 +198,7 @@ export class Board3D {
     }
     return v;
   }
-  step(pid, to) { const w = this.pawns.get(pid); if (w) { w.node = to; w.q.push({ k: 'hop', to }); } }
+  step(pid, to, hot = false) { this.clearDice(); const w = this.pawns.get(pid); if (w) { w.node = to; w.q.push({ k: 'hop', to, hot }); } }
   tele(pid, to, style) {
     const w = this.pawns.get(pid); if (!w) return;
     const a = { k: style, to }, N = this.board.nodes;
@@ -242,7 +234,7 @@ export class Board3D {
     this.chase = g; this.haunt = () => { this.scene.remove(g); this.chase = null; const i = this.anim.indexOf(f); if (i >= 0) this.anim.splice(i, 1); this.haunt = null; };
     this.anim.push(f);
   }
-  derail(a) { if (!a?.track) return; this.scene.remove(a.track); a.track.traverse((o) => { if (o.isMesh && o !== a.car) { o.geometry.dispose(); o.material.dispose(); o.dispose?.(); } }); a.track = null; }
+  derail(a) { if (a?.bird) { this.scene.remove(a.bird.g); a.bird = null; } if (!a?.track) return; this.scene.remove(a.track); a.track.traverse((o) => { if (o.isMesh && o !== a.car) { o.geometry.dispose(); o.material.dispose(); o.dispose?.(); } }); a.track = null; }
   setCrown(id) {
     const n = this.board.nodes[id];
     this.crownAt = id; this.crown.visible = true; this.crown.position.set(n.x, n.y, n.z); this.crownPop = 0;
@@ -257,8 +249,8 @@ export class Board3D {
   pawnPos(pid, up = 2.4) { const w = this.pawns.get(pid); return w && w.root.position.clone().add(new THREE.Vector3(0, up, 0)); }
 
   // ---------- Kamera ----------
-  follow(pid) { this.mode = 'play'; this.active = pid; this.focus = null; this.cam.pan = null; }
-  look(node) { this.mode = 'play'; this.focus = node; this.cam.pan = null; }
+  follow(pid) { this.mode = 'play'; this.flight = null; this.active = pid; this.focus = null; this.cam.pan = null; }
+  look(node) { this.mode = 'play'; this.focus = node; this.cam.pan = null; this.flight = node === null && !calm && this.crownAt !== null ? { t: 0 } : null; }
   overview(on) { this.over = on; this.cam.pan = null; }
   drag(dx, dy) {
     if (this.mode === 'attract') { this.a -= dx * 0.005; return; }
@@ -278,8 +270,10 @@ export class Board3D {
     }
     const n = this.pawns.size;
     for (const w of this.pawns.values()) this.movePawn(w, dt, t, n);
+    this.tickFx(dt, t);
     this.burst.update(dt);
     this.moveCamera(dt);
+    if (this.shake > 0) { this.shake -= dt; const k = Math.min(1, this.shake) * 0.22; this.camera.position.x += Math.sin(t * 61) * k; this.camera.position.y += Math.sin(t * 47) * k; }
     for (const w of this.pawns.values()) w.tick(t, this.camera);
   }
 
@@ -293,11 +287,11 @@ export class Board3D {
       return;
     }
     if (!a.from) { a.from = r.position.clone(); a.t = 0; if (a.to !== undefined) { const nd = this.board.nodes[a.to]; a.goal = new THREE.Vector3(nd.x, nd.y + 0.16, nd.z); } else a.goal = this.slot(w, n); }
-    const dur = { hop: 0.3, catapult: 1.3, slide: 1.4, wave: 1.3, coaster: 2.4 }[a.k] ?? 1.2;
+    const dur = { hop: 0.3, catapult: 1.3, slide: 1.4, wave: 1.3, coaster: 2.4, ptero: 2.7 }[a.k] ?? 1.2;
     a.t += (dt / dur) * (w.q.length > 2 ? 1.6 : 1);
     const f = Math.min(1, a.t);
     if (a.k === 'hop') {
-      r.position.lerpVectors(a.from, a.goal, f); r.position.y += Math.sin(f * Math.PI) * 0.75;
+      r.position.lerpVectors(a.from, a.goal, f); r.position.y += Math.sin(f * Math.PI) * (a.hot ? 1.3 : 0.75);
       w.body.scale.y = 1 + Math.sin(f * Math.PI) * 0.16; w.body.scale.x = w.body.scale.z = 1 / Math.sqrt(w.body.scale.y);
     } else if (a.k === 'catapult') {
       r.position.lerpVectors(a.from, a.goal, f); r.position.y += Math.sin(f * Math.PI) * 9; w.body.rotation.z = f * Math.PI * 6;
@@ -309,7 +303,8 @@ export class Board3D {
       const e = f < 0.35 ? f * 0.7 : 0.245 + (f - 0.35) * 1.1615, p = a.line.getPoint(Math.min(1, e)), q = a.line.getTangent(Math.min(1, e));
       a.car.position.copy(p); a.car.lookAt(p.clone().add(q)); r.position.copy(p); r.position.y += 0.28; w.body.rotation.z = -q.y * 0.25 * Math.sign(q.x || 1);
       if (Math.random() < 0.3) this.burst.fire(p.x, p.y, p.z, { n: 1, colors: ['#ffe2a0', '#ff7a1a'], v: 1.5, up: 2, size: 0.1, life: 0.5 });
-    } else if (a.k === 'warp') { // auflösen und am Ziel wieder zusammensetzen
+    } else if (a.k === 'ptero') this.carry(w, a, f, dt);
+    else if (a.k === 'warp') { // auflösen und am Ziel wieder zusammensetzen
       const down = f < 0.5, k = down ? 1 - f * 2 : (f - 0.5) * 2;
       r.position.copy(down ? a.from : a.goal); r.position.y += (1 - k) * 0.6; w.gone.value = 1.02 * (1 - k); w.hat.scale.setScalar(Math.max(0.01, k));
       if (!a.pre) { a.pre = true; this.burst.wave(a.from.x, a.from.y + 0.05, a.from.z, 1.8, '#8ff0e4'); }
@@ -337,6 +332,7 @@ export class Board3D {
       const xs = this.board.nodes.map((n) => n.x), lo = Math.min(...xs) - 2.6, hi = Math.max(...xs) + 3.4;
       tx = (lo + hi) / 2; ty = 0; tz = 0; d = Math.max(40, (hi - lo) / 2 / (0.384 * Math.max(0.42, this.port || 1)) * 0.98);
     } else if (this.chase) { const q = this.chase.position; tx = q.x; ty = Math.min(q.y, 4); tz = q.z; } else if (nd) { tx = nd.x; ty = nd.y + 1; tz = nd.z; } else if (w) { tx = w.root.position.x; ty = Math.min(w.root.position.y, 7) + 1; tz = w.root.position.z; } else { tx = 0; ty = 0; tz = 0; d *= 1.6; }
+    const q = this.over ? null : this.sight(narrow); if (q) { [tx, ty, tz] = q; d *= q[3]; }
     if (c.pan) { this.panT -= dt; if (this.panT <= 0) c.pan = null; else { tx = c.pan.x; tz = c.pan.z; } }
     d *= this.fullK || 1;
     if (this.cut !== false) { this.cut = false; Object.assign(c, { x: 0, y: 0, z: 0, d: d * 2 }); }
@@ -351,3 +347,4 @@ export class Board3D {
 
   dispose() { for (const w of this.pawns.values()) w.dispose(); disposeScene(this.scene); }
 }
+Object.assign(Board3D.prototype, Beiwerk);

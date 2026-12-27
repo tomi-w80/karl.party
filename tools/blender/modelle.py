@@ -396,9 +396,6 @@ def burg():
         prof = []; k = 9
         for i in range(k): f = i / k; g = (i + 1) / k; r = lambda q: 1.02 * (1 - q) ** 1.12; prof += [(r(f), 0.5 + f * 2.1), (r(g) + 0.035, 0.5 + g * 2.1 - 0.02)]
         m.dreh(prof + [(0, 2.62)], (x, y, h), 'ziegel', dach, 26, rep=5, glatt=30); m.rohr([(x, y, h + 2.5), (x, y, h + 3.25)], 0.025, 'metall', '#5a5560', 6); m.ball((x, y, h + 2.66), 0.07, 'metall', '#e4b43e', 1)
-        P = [(x + 0.02 + i * 0.13, y + 0.05 * sin(i * 1.3), h + 3.2 - i * 0.015) for i in range(6)]
-        for a, b in zip(P, P[1:]):
-            q = [a, (a[0], a[1], a[2] - 0.34 + (a[0] - x) * 0.18), (b[0], b[1], b[2] - 0.34 + (b[0] - x) * 0.18), b]; m.flaeche(q, 'glatt', '#d9a52c'); m.flaeche(q[::-1], 'glatt', '#d9a52c')
         for z, a in ((h * 0.4, -PI / 2 + (0.5 if x < 0 else -0.5)), (h * 0.72, -PI / 2)):
             d = Vector((cos(a), sin(a), 0)); m.box(Vector((x, y, z)) + d * 0.94, (0.36, 0.12, 0.62), 'fels', '#c9bdc6', (0, 0, a + PI / 2), 0.02); m.box(Vector((x, y, z)) + d * 0.985, (0.2, 0.06, 0.44), 'leuchtet', '#ffb84d', (0, 0, a + PI / 2), 0)
     def mauer(x0, y0, x1, y1):
@@ -885,5 +882,8 @@ def geister():
 
 WELTEN = dict(allgemein=allgemein, garten=garten, nordsee=nordsee, burg=burg, alpen=alpen, weltraum=weltraum, jahrmarkt=jahrmarkt, geister=geister)
 if __name__ == '__main__':
-    ziel = os.path.abspath(sys.argv[1])
+    from dino import dino
+    from arena import arena
+    from staende import STAENDE
+    WELTEN.update(dino=dino, arena=arena, **STAENDE); ziel = os.path.abspath(sys.argv[1])
     for name in sys.argv[2:] or WELTEN: schreibe(f'{ziel}/{name}.bin', WELTEN[name]())

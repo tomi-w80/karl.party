@@ -1,5 +1,6 @@
 // Gezeichnete Grafik: Gesichter, Symbole, Karl.
 import { colorHex } from '/shared/rules.js';
+import { iconNeu, itemNeu, gameArtNeu } from './art-neu.js';
 
 export const INK = '#1e1147';
 
@@ -89,13 +90,15 @@ export const icon = {
   stumm: svg('<path d="M4 12h5l7-6v20l-7-6H4z" fill="currentColor"/><path d="m20 12 8 8m0-8-8 8" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>'),
   menue: svg('<path d="M5 9h22M5 16h22M5 23h22" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>'),
   teilen: svg('<path d="M16 20V4m-6 6 6-6 6 6M6 17v10h20V17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'),
+  ...iconNeu,
 };
 export const itemIcon = {
+  ...itemNeu,
   doppel: svg('<rect x="2" y="9" width="17" height="17" rx="4" fill="#ef3340" stroke="#1e1147" stroke-width="2"/><rect x="13" y="4" width="17" height="17" rx="4" fill="#fff" stroke="#1e1147" stroke-width="2"/><g fill="#1e1147"><circle cx="18" cy="9" r="1.7"/><circle cx="25" cy="16" r="1.7"/><circle cx="21.5" cy="12.5" r="1.7"/></g>'),
   wunsch: svg('<rect x="4" y="4" width="24" height="24" rx="6" fill="#9333ea" stroke="#1e1147" stroke-width="2"/><path d="m16 8 2.4 5.2 5.6.7-4.1 3.9 1 5.6-4.9-2.8-4.9 2.8 1-5.6L8 13.9l5.6-.7z" fill="#ffc21a"/>'),
   klau: svg('<path d="M9 28v-7l-4-6 2.5-2L11 16V6a2 2 0 0 1 4 0v7-9a2 2 0 0 1 4 0v9-7a2 2 0 0 1 4 0v8-4a2 2 0 0 1 4 0v9l-4 9z" fill="#2b2440" stroke="#1e1147" stroke-width="1.5" stroke-linejoin="round"/><circle cx="17" cy="20" r="4" fill="#ffc21a"/>'),
   tausch: svg('<path d="M4 12h17l-5-6M28 20H11l5 6" fill="none" stroke="#1e1147" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 12h17l-5-6" fill="none" stroke="#2b9cf3" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M28 20H11l5 6" fill="none" stroke="#ff7a1a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>'),
-  express: svg('<path d="M2 14h7M1 19h7M3 24h6" stroke="#0fb5ae" stroke-width="2.6" stroke-linecap="round"/><path d="m12 26-1-13 5.5 4.5L21 8l4.5 9.5L31 13l-1 13z" fill="#ffc21a" stroke="#1e1147" stroke-width="2" stroke-linejoin="round"/>'),
+  express: svg('<path d="M7 13h18v17H7z" fill="#ffc21a" stroke="#1e1147" stroke-width="2"/><path d="M4 7h24v8H4z" fill="#ffd75e" stroke="#1e1147" stroke-width="2" stroke-linejoin="round"/><path d="M11 17v11M9 9v4" stroke="#fff6cf" stroke-width="2.6" stroke-linecap="round"/><path d="M16 1v5m-3-2.500 3 3 3-3" stroke="#1fc78a" stroke-width="2.200" fill="none" stroke-linecap="round"/>'),
 };
 
 /** Karl selbst, der Gastgeber. */
@@ -134,4 +137,5 @@ export const gameArt = {
   slalom: pic('<path d="M0 90 0 40 120 14v76z" fill="#fff"/><path d="M26 66V30l16 5-16 6M96 60V20l16 5-16 6" stroke="#1e1147" stroke-width="3" fill="#ef3340" stroke-linejoin="round"/><path d="M50 84q30-10 14-26T78 30" stroke="#a8c8ee" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="60" cy="58" r="10" fill="#ffd2a6" stroke="#1e1147" stroke-width="2"/><path d="M52 52q8-10 16 0z" fill="#2b6bf3"/><path d="M42 82l26-8M48 88l26-8" stroke="#1e1147" stroke-width="4" stroke-linecap="round"/>'),
   rakete: pic('<g fill="#fff"><circle cx="14" cy="16" r="1.8"/><circle cx="104" cy="70" r="1.8"/><circle cx="30" cy="76" r="1.5"/><circle cx="62" cy="8" r="1.5"/></g><path d="M82 0h22v26H82zM82 64h22v26H82z" fill="#8ff0e4"/><g transform="rotate(20 46 46)"><path d="M22 34h30c16 0 24 12 24 12s-8 12-24 12H22z" fill="#fff"/><path d="M58 36c10 2 18 10 18 10s-8 8-18 10z" fill="#ef3340"/><circle cx="46" cy="46" r="7" fill="#2b6bf3"/><path d="M22 34 12 24v44l10-10z" fill="#ef3340"/><path d="M12 38-6 46l18 8z" fill="#ffc21a"/></g>'),
   funkspruch: pic('<circle cx="42" cy="30" r="17" fill="#ef3340"/><circle cx="80" cy="30" r="17" fill="#ffc21a"/><circle cx="42" cy="66" r="17" fill="#2b9cf3"/><circle cx="80" cy="66" r="17" fill="#1fc78a"/><circle cx="80" cy="30" r="22" fill="none" stroke="#fff" stroke-width="4"/><path d="M106 16q8 14 0 28M16 16q-8 14 0 28" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>'),
+  ...gameArtNeu,
 };

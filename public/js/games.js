@@ -1,45 +1,9 @@
 // Solo-Minispiele: laufen auf jedem Handy lokal, alle bekommen denselben Startwert.
 // Jedes Spiel bekommt `ctx` und liefert { stop() → Endstand, destroy(), live?(daten) }.
 import { h } from './ui.js';
-import { drawFace, INK, shade } from './art.js';
-
-/** Zeichenfläche mit festen Spielkoordinaten, passt sich an jede Handygröße an. */
-function board(el, W, H, draw) {
-  const cv = h('canvas.game-cv'), g = cv.getContext('2d');
-  el.append(cv);
-  let raf, last = 0, k = 1, ox = 0, oy = 0;
-  const fit = () => {
-    const r = el.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
-    cv.width = r.width * dpr; cv.height = r.height * dpr;
-    k = Math.min(r.width / W, r.height / H); ox = (r.width - W * k) / 2; oy = (r.height - H * k) / 2;
-    b.view = { x0: -ox / k, x1: W + ox / k, y0: -oy / k, y1: H + oy / k };
-    g.dpr = dpr;
-  };
-  const b = { g, cv, view: null, at: (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left - ox) / k, y: (e.clientY - r.top - oy) / k }; } };
-  const loop = (t) => {
-    raf = requestAnimationFrame(loop);
-    const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
-    g.setTransform(k * g.dpr, 0, 0, k * g.dpr, ox * g.dpr, oy * g.dpr);
-    draw(g, dt, b.view);
-  };
-  const ro = new ResizeObserver(fit); ro.observe(el); fit();
-  raf = requestAnimationFrame(loop);
-  b.destroy = () => { cancelAnimationFrame(raf); ro.disconnect(); cv.remove(); };
-  return b;
-}
-function disc(g, img, x, y, r, rim = '#fff', w = 0.12) {
-  g.fillStyle = rim; g.beginPath(); g.arc(x, y, r * (1 + w), 0, 7); g.fill();
-  g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip(); g.drawImage(img, x - r, y - r, r * 2, r * 2); g.restore();
-}
-function decoy(seed, color) { const c = document.createElement('canvas'); c.width = c.height = 128; drawFace(c.getContext('2d'), 128, seed, color); return c; }
-const text = (g, s, x, y, size, color, stroke) => {
-  g.font = `400 ${size}px Chango, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  if (stroke) { g.lineJoin = 'round'; g.lineWidth = size * 0.24; g.strokeStyle = stroke; g.strokeText(s, x, y); }
-  g.fillStyle = color; g.fillText(s, x, y);
-};
-const rr = (g, x, y, w, hh, r) => { g.beginPath(); g.roundRect(x, y, w, hh, r); g.fill(); };
-const komma = (n, d) => n.toFixed(d).replace('.', ',');
+import { INK, shade } from './art.js';
+import { board, disc, decoy, text, rr, komma } from './kit.js';
+import { NEU } from './games-neu.js';
 
 // ---------- Geisterfoto ----------
 function geisterfoto(ctx) {
@@ -533,4 +497,4 @@ function dosenwerfen(ctx) {
   return { stop: () => score, destroy: () => { b.destroy(); removeEventListener('keydown', key); } };
 }
 
-export const GAMES = { geisterfoto, weristdas, dosenwerfen, fahndung, punktlandung, maulwurf, krabben, turmbau, slalom, rakete, funkspruch };
+export const GAMES = { geisterfoto, weristdas, dosenwerfen, fahndung, punktlandung, maulwurf, krabben, turmbau, slalom, rakete, funkspruch, ...NEU };
