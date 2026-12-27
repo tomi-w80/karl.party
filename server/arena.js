@@ -1,5 +1,5 @@
 // Echtzeit-Minispiele. Der Server simuliert, die Handys schicken nur Richtung + Knopf.
-import { MINIGAMES, rng } from '../shared/rules.js';
+import { MINIGAMES, BEAM, rng } from '../shared/rules.js';
 
 export const HW = 5;    // halbe Breite des Spielfelds
 export const HH = 7.6;  // halbe Höhe
@@ -69,6 +69,7 @@ export class Arena {
           this.events.push({ e: 'dash', p: p.id });
         }
       }
+      if (p.act && can) this.flash?.(p);
       p.act = false;
       if (can) { p.vx += p.ix * acc * dt; p.vz += p.iz * acc * dt; }
       const f = Math.exp(-fric * dt);
@@ -286,6 +287,43 @@ export class Arena {
     }
   }
 
+  // ---------- Licht aus ----------
+  init_lichtaus() {
+    this.phys = { acc: 26, fric: 7, max: 3.9, dash: 0, bump: 2, cool: 1.5 };
+    for (const p of this.ps) { p.dir = Math.atan2(-p.x, -p.z); p.light = 0; p.safe = 1.5; }
+    this.flash = (p) => {
+      if (p.cool > 0 || p.light > 0) return;
+      p.light = 0.7; p.cool = this.phys.cool + p.light;
+      this.events.push({ e: 'flash', p: p.id });
+    };
+  }
+  /** Steht q im Lichtkegel von p? */
+  inBeam(p, q) {
+    const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
+    if (d > BEAM.r + R) return false;
+    if (d < 2 * R + 0.1) return true;
+    const off = Math.atan2(dx, dz) - p.dir;
+    return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < BEAM.half + Math.asin(Math.min(1, (R * 0.7) / d));
+  }
+  step_lichtaus(dt) {
+    for (const p of this.ps) {
+      p.safe = Math.max(0, p.safe - dt); p.light = Math.max(0, p.light - dt);
+      if (p.stun <= 0 && Math.hypot(p.ix, p.iz) > 0.2) {
+        const off = Math.atan2(p.ix, p.iz) - p.dir; // die Lampe schwenkt nicht schlagartig herum
+        p.dir += clamp(Math.atan2(Math.sin(off), Math.cos(off)), -9 * dt, 9 * dt);
+      }
+    }
+    // Erst alle Treffer sammeln, dann werten: Wer sich gegenseitig anleuchtet, punktet auf beiden Seiten.
+    const hits = [];
+    for (const p of this.ps) if (p.light > 0 && p.stun <= 0) for (const q of this.ps) if (q !== p && q.safe <= 0 && this.inBeam(p, q)) hits.push([p, q]);
+    for (const [p, q] of hits) {
+      if (q.safe > 0 && q.by) continue; // im selben Moment von zwei Lampen getroffen: zählt nur einmal
+      p.score++; q.by = p.id; q.safe = 2.4; q.stun = 1; q.light = 0;
+      this.events.push({ e: 'caught', p: p.id, q: q.id });
+    }
+    for (const [, q] of hits) q.by = null;
+  }
+
   // ---------- Computergegner ----------
   think(p, dt) {
     const ai = p.ai;
@@ -355,6 +393,16 @@ export class Arena {
         const l = Math.hypot(p.vx, p.vz) || 1;
         if (o.d < 3.2 && (p.vx * tx + p.vz * tz) / l > 0.9 && this.rand() < 0.35 * ai.skill) p.act = true;
       } else { w = 0.7; go(-p.x, -p.z); }
+    } else if (this.mode === 'lichtaus') {
+      // Auch der Computer sieht im Dunkeln nur, was nah ist oder gerade leuchtet.
+      const o = near(others.filter((q) => q.safe <= 0.3 && (q.light > 0 || Math.hypot(q.x - p.x, q.z - p.z) < 1.7 + ai.skill * 1.3)));
+      if (o.q) {
+        go(o.q.x, o.q.z); w = 0.8;
+        if (this.inBeam(p, o.q) && this.rand() < 0.2 * ai.skill) p.act = true;
+      } else {
+        if (!ai.goal || Math.hypot(ai.goal.x - p.x, ai.goal.z - p.z) < 0.8 || this.rand() < 0.03) ai.goal = { x: this.rand.range(-HW + 1, HW - 1), z: this.rand.range(-HH + 1, HH - 1) };
+        go(ai.goal.x, ai.goal.z); w = 0.75; if (this.rand() < 0.03) p.act = true;
+      }
     } else if (this.mode === 'schubsen') {
       const d = Math.hypot(p.x, p.z), o = near(others);
       const ex = p.x + p.vx * 0.35, ez = p.z + p.vz * 0.35;
@@ -381,6 +429,7 @@ export class Arena {
     if (this.mode === 'rasenmaehen') { if (full) m.g = Array.from(this.grid); else { m.gd = this.diff; this.diff = []; } }
     if (this.mode === 'sandbank') { m.b = this.banks.map((b) => [r2(b.x), r2(b.z), r2(b.r)]); m.w = this.ph; m.f = r2(Math.max(0, this.phT / this.phT0)); }
     if (this.mode === 'kanonen') m.s = this.shots.map((s) => [s.id, r2(s.x), r2(s.z), r2(s.r), r2(s.t)]);
+    if (this.mode === 'lichtaus') m.l = this.ps.map((p) => [r2(p.dir), r2(p.light)]);
     if (this.mode === 'schubsen') m.r = r2(this.rad);
     return m;
   }
@@ -390,7 +439,7 @@ export class Arena {
     const out = {};
     for (const p of this.ps) {
       if (this.mode === 'talerregen') out[p.id] = p.score;
-      else if (this.mode === 'rasenmaehen' || this.mode === 'autoscooter') out[p.id] = p.score;
+      else if (['rasenmaehen', 'autoscooter', 'lichtaus'].includes(this.mode)) out[p.id] = p.score;
       else out[p.id] = p.alive ? 9999 : r2(p.out);
     }
     return out;

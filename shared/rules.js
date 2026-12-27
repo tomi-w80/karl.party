@@ -59,10 +59,16 @@ export const MINIGAMES = {
   // Weltraum
   rakete: { name: 'Raketenflug', kind: 'solo', dur: 40, world: 'weltraum', how: 'Tippe für Schub und flieg durch die Lücken. Ein Crash kostet Zeit.', control: 'Tippen', score: { dir: 'desc', min: 0, max: 80, unit: 'Lücken' } },
   funkspruch: { name: 'Funkspruch', kind: 'solo', dur: 50, world: 'weltraum', how: 'Merk dir die Folge der Signale und tippe sie nach. Sie wird immer länger.', control: 'Tippen', score: { dir: 'desc', min: 0, max: 40, unit: 'Signale' } },
+  // Geisterschloss
+  lichtaus: { name: 'Licht aus', kind: 'arena', dur: 50, world: 'geister', how: 'Es ist stockdunkel! Mit dem Knopf blitzt deine Taschenlampe kurz auf. Wen du damit erwischst, der bringt dir einen Punkt.', control: 'Ziehen zum Laufen, Knopf für die Taschenlampe' },
+  geisterfoto: { name: 'Geisterfoto', kind: 'solo', dur: 40, world: 'geister', how: 'Drück ab, wenn der Geist hell leuchtet und mitten im Sucher schwebt. Du hast acht Bilder. Karl im Nachthemd kostet Punkte!', control: 'Tippen', score: { dir: 'desc', min: -40, max: 80, unit: 'Punkte' } },
   // Jahrmarkt
   autoscooter: { name: 'Autoscooter', kind: 'arena', dur: 45, world: 'jahrmarkt', how: 'Ramme die anderen! Wer mit mehr Schwung trifft, bekommt den Punkt. Mit Vollgas gibt es zwei.', control: 'Ziehen zum Fahren, Knopf für Vollgas' },
   dosenwerfen: { name: 'Dosenwerfen', kind: 'solo', dur: 40, world: 'jahrmarkt', how: 'Wirf die Dosen um. Je weiter du wischst, desto höher fliegt der Ball. Goldene zählen drei, alle auf einmal gibt fünf extra.', control: 'Nach oben wischen', score: { dir: 'desc', min: 0, max: 300, unit: 'Punkte' } },
 };
+
+/** Taschenlampe in „Licht aus“: Reichweite und halber Öffnungswinkel. */
+export const BEAM = { r: 4.4, half: 0.42 };
 
 export const gamesForWorld = (worldId) =>
   Object.keys(MINIGAMES).filter((id) => !MINIGAMES[id].world || MINIGAMES[id].world === worldId);
@@ -81,7 +87,7 @@ export function formatScore(gameId, s) {
     return `${s} ${u}`;
   }
   if (gameId === 'talerregen') return s === 1 ? '1 Taler' : `${s} Taler`;
-  if (gameId === 'autoscooter') return s === 1 ? '1 Punkt' : `${s} Punkte`;
+  if (gameId === 'autoscooter' || gameId === 'lichtaus') return s === 1 ? '1 Punkt' : `${s} Punkte`;
   if (gameId === 'rasenmaehen') return `${s} % gemäht`;
   return s >= 9999 ? 'überlebt' : `${s.toFixed(1).replace('.', ',')} s überlebt`;
 }

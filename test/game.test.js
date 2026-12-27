@@ -154,6 +154,60 @@ test('Autoscooter: Der Punkt geht an den Schnelleren', () => {
   assert.equal(p.score, 1); assert.equal(q.score, 0);
 });
 
+test('Geisterschloss: Das Gespenst verschiebt Taler, keiner geht verloren', async () => {
+  const r = new Room('SPUK', { speed: 0.0005 }), log = [];
+  r.world = 'geister'; r.board = buildBoard('geister');
+  for (let i = 0; i < 4; i++) r.addPlayer({ bot: true });
+  r.attach({ send: (s) => log.push(JSON.parse(s)), close() {} }, null);
+  for (let k = 0; k < 40; k++) {
+    r.players.forEach((p, i) => { p.coins = [0, 3, 10, 30][i]; });
+    log.length = 0; await r.event(r.players[k % 4]);
+    const m = log.find((q) => q.e === 'spuk'), was = (id) => [0, 3, 10, 30][r.players.findIndex((p) => p.id === id)];
+    assert.notEqual(m.from, m.to); assert.ok(m.n >= 1 && m.n <= 9);
+    assert.equal(r.player(m.from).coins, was(m.from) - m.n); assert.equal(r.player(m.to).coins, was(m.to) + m.n);
+  }
+  for (const p of r.players) p.coins = 0;
+  await r.event(r.players[1]); assert.equal(r.players[1].coins, 3, 'ohne Beute gibt es Trost');
+  r.destroy();
+});
+
+test('Geisterschloss: Je Runde ist genau ein Geheimgang offen', async () => {
+  const b = buildBoard('geister'), forks = b.nodes.filter((n) => n.next.length > 1), seen = new Set();
+  assert.equal(forks.length, 2);
+  for (const round of [1, 2, 3, 4]) {
+    const r = new Room('GANG', { speed: 0.0005 }), log = [];
+    r.world = 'geister'; r.board = b; r.round = round;
+    const p = r.addPlayer({ bot: true }).player; r.placeCrown(); p.coins = 0;
+    r.attach({ send: (s) => log.push(JSON.parse(s)), close() {} }, null);
+    await r.movePassage(); seen.add(r.passage);
+    for (const f of forks) for (let k = 0; k < 25; k++) {
+      p.pos = f.id; await r.walk(p, 1);
+      const br = b.nodes[p.pos].branch;
+      assert.ok(br < 0 || b.world.branches[br].secret === r.passage, 'verschlossener Gang bleibt zu');
+    }
+    assert.equal(r.state().passage, r.passage); r.destroy();
+  }
+  assert.deepEqual(seen, new Set([0, 1]));
+});
+
+test('Licht aus: Die Lampe trifft nur nach vorn, und jeder Treffer zählt einmal', () => {
+  const mk = () => { const a = new Arena('lichtaus', ['a', 'b', 'c'].map((id) => ({ id, bot: false })), 1); for (const p of a.ps) p.safe = 0; return a; };
+  const a = mk(), [p, q, r] = a.ps;
+  Object.assign(p, { x: 0, z: 0, dir: 0 }); Object.assign(q, { x: 0.3, z: 3 }); Object.assign(r, { x: 0, z: -3 });
+  a.input('a', 0, 0, true); for (let i = 0; i < 20; i++) a.step(1 / 30);
+  assert.deepEqual(a.scores(), { a: 1, b: 0, c: 0 }); assert.ok(q.stun > 0); assert.equal(r.stun, 0);
+  // Zwei leuchten sich an: beide punkten
+  const b = mk(), [s, t, u] = b.ps;
+  Object.assign(s, { x: 0, z: 0, dir: 0 }); Object.assign(t, { x: 0, z: 3, dir: Math.PI }); Object.assign(u, { x: 4, z: -6 });
+  b.input('a', 0, 0, true); b.input('b', 0, 0, true); b.step(1 / 30);
+  assert.deepEqual(b.scores(), { a: 1, b: 1, c: 0 });
+  // Zwei Lampen auf dasselbe Opfer: ein Punkt
+  const c = mk(), [v, x, y] = c.ps;
+  Object.assign(v, { x: 0, z: -3, dir: 0 }); Object.assign(x, { x: 3, z: 0, dir: -Math.PI / 2 }); Object.assign(y, { x: 0, z: 0 });
+  c.input('a', 0, 0, true); c.input('b', 0, 0, true); c.step(1 / 30);
+  assert.equal(c.ps.reduce((n, o) => n + o.score, 0), 1);
+});
+
 test('acht Farben, acht Plätze', () => {
   const r = new Room('VOLL', { speed: 0.01 });
   for (let i = 0; i < 8; i++) assert.ok(r.addPlayer({ bot: true }).player);

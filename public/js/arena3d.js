@@ -1,17 +1,17 @@
 // Darstellung der Echtzeit-Minispiele und des Siegerpodests.
 import * as THREE from '/vendor/three.module.js';
 import { worldById } from '/shared/worlds.js';
-import { colorHex } from '/shared/rules.js';
+import { colorHex, BEAM } from '/shared/rules.js';
 import { geo, part, model, prop, crowd, sky, lights, disposeScene, Pawn, Burst, calm } from './stage.js';
 import { shade } from './art.js';
-import { surroundings, nebula, seaMat, iceMat, floorMat, dress, worldMat, windMat, LAYER } from './shaders.js';
+import { surroundings, nebula, seaMat, iceMat, floorMat, darkMat, dress, worldMat, windMat, LAYER } from './shaders.js';
 import { ready } from './models.js';
 
 const HW = 5, HH = 7.6, GW = 20, GH = 30;
 // Boden und Rahmen je Spiel: Farbe, Lage im Materialstapel, Maßstab
 const LOOK = {
   talerregen: ['#efe6d6', LAYER.stone, 0.4, 'stein'], kartoffel: ['#ffffff', LAYER.planks, 0.42, 'holz'], kanonen: ['#d9cdd8', LAYER.stone, 0.4, 'stein'], rasenmaehen: ['#ffffff', LAYER.grass, 0.5, 'holz'],
-  autoscooter: ['#9aa3b5', LAYER.metal, 0.5, null],
+  autoscooter: ['#9aa3b5', LAYER.metal, 0.5, 'jahrmarkt/rahmen_scooter'], lichtaus: ['#c9b8a8', LAYER.planks, 0.42, 'geister/rahmen_saal'],
 };
 
 export class Arena3D {
@@ -20,7 +20,7 @@ export class Arena3D {
     const w = worldById(worldId), s = this.scene = new THREE.Scene();
     s.background = sky(...w.sky);
     this.camera = new THREE.PerspectiveCamera(36, 1, 2, 330);
-    lights(s, w.ground || !['schubsen', 'sandbank'].includes(mode) ? w : worldById('nordsee'), 11); this.ready = ready(worldId);
+    lights(s, w.ground || !['schubsen', 'sandbank'].includes(mode) ? (mode === 'lichtaus' ? { ...w, dusk: 0.62, sun: [w.sun[0], 1.5] } : w) : worldById('nordsee'), 11); this.ready = ready(worldId);
     this.pawns = players.map((p) => {
       const pw = new Pawn(p, code, { mower: mode === 'rasenmaehen', scooter: mode === 'autoscooter' });
       pw.x = pw.z = pw.vx = pw.vz = 0; pw.alive = true; pw.hop = 0;
@@ -53,9 +53,15 @@ export class Arena3D {
     } else if (mode === 'sandbank') return this.shallows(w);
     const [color, layer, scale, frame] = LOOK[mode];
     if (mode !== 'rasenmaehen') { const f = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2 + 0.4, HH * 2 + 0.4).rotateX(-Math.PI / 2), floorMat({ color }, layer, scale)); f.receiveShadow = true; f.position.y = 0.01; s.add(f); }
-    s.add(prop(frame ? `allgemein/rahmen_${frame}` : 'jahrmarkt/rahmen_scooter'));
+    s.add(prop(frame.includes('/') ? frame : `allgemein/rahmen_${frame}`));
     if (mode === 'autoscooter') for (const [x, z, c] of [[-3.5, -5, '#ff6fa0'], [3.5, 5, '#6fb4ff']]) { const l = new THREE.PointLight(c, 30, 12); l.position.set(x, 3.4, z); s.add(l); }
     if (w.ground) { const m = surroundings(w); m.position.y = -1.1; s.add(m); } else s.add(nebula());
+    if (mode === 'lichtaus') {
+      this.lamps = this.pawns.map(() => ({ dir: 0, on: 0, aim: 0 }));
+      this.dark = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, HH * 2).rotateX(-Math.PI / 2), darkMat(8, BEAM.half, BEAM.r)); this.dark.position.y = 0.05; this.dark.renderOrder = 2; s.add(this.dark);
+      const eye = new THREE.MeshBasicMaterial({ color: '#dfe8ff', toneMapped: false });
+      this.eyes = this.pawns.map((w) => { const g = new THREE.Group(); for (const x of [-0.16, 0.16]) { const e = new THREE.Mesh(geo.ball, eye); e.scale.set(0.09, 0.13, 0.09); e.position.set(x, 0, 0); g.add(e); } g.visible = false; s.add(g); w.gone.value = w.id === this.me ? 0 : 1.02; return g; });
+    }
     if (mode === 'kartoffel') {
       this.potato = prop('allgemein/kartoffel');
       this.hot = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ef3340', transparent: true, opacity: 0.85 })); this.hot.position.y = 0.04;
@@ -98,6 +104,7 @@ export class Arena3D {
     if (m.g) m.g.forEach((v, i) => { if (v !== this.grid[i]) { this.grid[i] = v; this.cell(i); this.blade(i, v < 0 ? 1 : 0); } });
     if (m.gd) for (let k = 0; k < m.gd.length; k += 2) { const i = m.gd[k]; this.grid[i] = m.gd[k + 1]; this.cell(i); this.blade(i, 0); }
     if ((m.g || m.gd?.length) && this.gt) this.gt.needsUpdate = true;
+    if (m.l) m.l.forEach(([dir, on], i) => { const l = this.lamps[i]; if (l) { l.to = dir; l.lit = on > 0; } });
     if (m.r !== undefined) this.rad = m.r;
     if (m.b) this.setBanks(m);
     if (m.d) this.setDrops(m.d);
@@ -111,6 +118,8 @@ export class Arena3D {
     if (e.e === 'dash' && w) this.burst.fire(w.x, 0.2, w.z, { n: 7, colors: ['#fff'], v: 2, up: 2, size: 0.18, life: 0.45 });
     if (e.e === 'bump' && w) this.burst.fire(w.x, 0.9, w.z, { n: 6, colors: ['#ffc21a', '#fff'], v: 3, up: 3, size: 0.13, life: 0.5 });
     if (e.e === 'ram' && w) { const q = this.pawns.find((o) => o.id === e.q) || w, x = (w.x + q.x) / 2, z = (w.z + q.z) / 2; this.burst.fire(x, 0.7, z, { n: 8 + e.v * 7, colors: ['#ffc21a', '#fff', '#ff7a1a'], v: 4, up: 4, size: 0.15, life: 0.55 }); this.burst.wave(x, 0.08, z, 1 + e.v * 0.4, '#ffe3a1'); if (e.v > 1) this.shake = Math.max(this.shake, 0.12); }
+    if (e.e === 'flash' && w) { const l = this.lamps[this.pawns.indexOf(w)]; l.on = 1; }
+    if (e.e === 'caught') { const q = this.pawns.find((o) => o.id === e.q); if (q) { this.burst.fire(q.x, 1.6, q.z, { n: 14, colors: ['#ffc21a', '#fff', '#ffe9a8'], v: 3.5, up: 4, size: 0.15, life: 0.6 }); this.burst.wave(q.x, 0.1, q.z, 1.4, '#ffe3a1'); } }
     if (e.e === 'pass' && w) this.burst.wave(w.x, 0.08, w.z, 1.6, '#ff7a1a');
     if (e.e === 'out' && w) { w.how = e.how; w.out = 0; }
     this.cb(e, w);
@@ -187,6 +196,7 @@ export class Arena3D {
       w.tick(t, this.camera);
       if (i === this.holder && this.potato) { this.potato.position.set(w.x, 2.75 + Math.sin(t * 12) * 0.06, w.z - 0.55); this.hot.position.set(w.x, 0.04, w.z); const s = 1 + (1 - this.fuse) * 0.6 + Math.sin(t * (8 + (1 - this.fuse) * 26)) * 0.14; this.potato.scale.setScalar(s); this.hot.scale.setScalar(0.9 + s * 0.15); }
     });
+    if (this.dark) this.shine(dt, t);
     if (this.potato) this.potato.visible = this.hot.visible = this.holder >= 0;
     for (const o of this.items.values()) {
       if (o.t0) { const f = 1 - Math.max(0, o.t - this.age) / o.t0; o.g.position.y = 18 * (1 - f) + 0.4; o.fill.scale.setScalar(Math.max(0.05, f)); } else { o.h += (o.th - o.h) * Math.min(1, dt * 16); o.g.position.y = o.h + (o.kind ? 0.55 : 0.45); if (o.kind) o.g.rotation.y += dt * 4; }
@@ -202,6 +212,19 @@ export class Arena3D {
     this.shake = Math.max(0, this.shake - dt);
     const q = calm ? 0 : this.shake, d = this.dist || 24;
     this.camera.position.set((Math.random() - 0.5) * q, d * 0.92 + (Math.random() - 0.5) * q, d * 0.39 + 0.4); this.camera.lookAt(0, 0, 0.2);
+  }
+  /** Licht aus: Zu sehen ist nur, wer dir ganz nah ist oder gerade im Licht steht. Vom Rest blitzen ab und zu die Augen auf. */
+  shine(dt, t) {
+    const u = this.dark.material.uniforms, mine = this.pawns.find((w) => w.id === this.me), turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+    this.pawns.forEach((w, i) => { const l = this.lamps[i]; l.dir += turn(l.dir, l.to ?? 0) * Math.min(1, dt * 18); l.on += ((l.lit ? 1 : 0) - l.on) * Math.min(1, dt * (l.lit ? 30 : 10)); u.uLamp.value[i].set(w.x, w.z, l.dir, l.on); });
+    if (mine) { const l = this.lamps[this.pawns.indexOf(mine)]; u.uMe.value.set(mine.x, mine.z, l.dir, 1); u.uAim.value += ((mine.cool > 0 || mine.stun ? 0 : 1) - u.uAim.value) * Math.min(1, dt * 8); }
+    this.pawns.forEach((w, i) => {
+      const lit = w === mine || w.stun || this.lamps[i].on > 0.3 || (mine && Math.hypot(w.x - mine.x, w.z - mine.z) < 2.1)
+        || this.pawns.some((o, k) => o !== w && this.lamps[k].on > 0.3 && Math.hypot(w.x - o.x, w.z - o.z) < BEAM.r && Math.abs(turn(this.lamps[k].dir, Math.atan2(w.x - o.x, w.z - o.z))) < BEAM.half + 0.1);
+      w.gone.value += ((lit ? 0 : 1.02) - w.gone.value) * Math.min(1, dt * (lit ? 16 : 7)); if (lit && w.gone.value < 0.03) w.gone.value = 0;
+      const hid = w.gone.value > 0.95; w.root.visible = !hid; w.root.rotation.y = 0;
+      const e = this.eyes[i], f = (t * 0.45 + i * 0.37) % 1; e.visible = hid && f < 0.2; e.position.set(w.x, 1.5, w.z + 0.2); e.scale.y = Math.sin((f / 0.2) * Math.PI);
+    });
   }
   /** Auf einer Sandbank steht man höher als im Wasser. */
   standing(w) { const on = this.banks.some((b) => Math.hypot(b.position.x - w.x, b.position.z - w.z) < b.r); w.h = (w.h || 0) + ((on ? this.banks[0].position.y + 0.14 : -0.12) - (w.h || 0)) * 0.2; return w.h; }

@@ -1,7 +1,7 @@
 // Ausstattung der Welten mit den Modellen aus Blender (gebaut in tools/blender/modelle.py).
 import * as THREE from '/vendor/three.module.js';
 import { geo, part, model, prop, crowd, calm } from './stage.js';
-import { windMat, atmosphere, FIELD } from './shaders.js';
+import { windMat, ghostMat, atmosphere, FIELD } from './shaders.js';
 
 const PI = Math.PI, wind = { material: windMat };
 /** Reiner Zierrat: wirft keinen Schatten und verschwindet auf sehr langsamen Handys. */
@@ -38,6 +38,11 @@ function bulbs(scene, runs, colors = ['#ffd98a', '#ff8f7a', '#ffe9b8', '#8fd0ff'
   const m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.075, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), at.length), d = new THREE.Object3D(), c = new THREE.Color();
   at.forEach((p, i) => { d.position.copy(p); d.position.y -= 0.07; d.updateMatrix(); m.setMatrixAt(i, d.matrix); m.setColorAt(i, c.set(colors[i % colors.length])); });
   m.computeBoundingSphere(); scene.add(m); return m;
+}
+/** Weicher Lichtschein als Textur. */
+function glowMap() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
 }
 /** Warme Lichtflecken am Boden: viel billiger als echte Lampen. */
 function pools(scene, places, r = 2.2, color = '#ffb765') {
@@ -169,6 +174,41 @@ export const decorate = {
     scene.add(crowd('jahrmarkt/baum1', spots(9, { tall: true, min: 1.8, lo: 0.8, hi: 1.1 }), wind), crowd('jahrmarkt/busch', spots(16, { min: 1.35, lo: 0.8, hi: 1.2 }), wind), crowd('jahrmarkt/ballons', spots(6, { tall: true, min: 1.7, lo: 0.95, hi: 1.15 }), wind), extra('jahrmarkt/gras', carpet(380, { lo: 0.55, hi: 1.1 })));
     const town = []; for (let i = 0; i < 90 && town.length < 54; i++) { const a = rand() * PI * 2, r = 27 + rand() * 24, x = Math.cos(a) * r, z = Math.sin(a) * r; if (town.every((q) => Math.hypot(q.x - x, q.z - z) > 4.2)) town.push({ x, y, z, r: Math.round(rand() * 3) * PI / 2 + 0.3, s: rand.range(1.1, 1.6) }); }
     scene.add(...mixed(['jahrmarkt/haus1', 'jahrmarkt/haus2'], town, { shadow: false }), crowd('jahrmarkt/baum1', Array.from({ length: 14 }, () => { const a = rand() * PI * 2, r = 22 + rand() * 16; return { x: Math.cos(a) * r * 1.1, y, z: Math.sin(a) * r, r: a * 9, s: rand.range(1, 1.5) }; }), { ...wind, shadow: false }));
+  },
+
+  geister({ scene, rand, height, spots, carpet, keep, anim, board, w, doors }) {
+    const N = board.nodes, put = (id, x, z, r = 0, s = 1) => { const m = prop(`geister/${id}`); m.position.set(x, height(x, z), z); m.rotation.y = r; m.scale.setScalar(s); scene.add(m); return m; };
+    const free = (n, r) => { let best = -1, out; for (let k = 0; k < 24; k++) { const a = (k / 24) * PI * 2, x = n.x + Math.cos(a) * r, z = n.z + Math.sin(a) * r, d = Math.min(3, ...N.filter((o) => o !== n).map((o) => Math.hypot(o.x - x, o.z - z))); if (d > best) { best = d; out = [x, z]; } } return out; };
+    // Das Schloss ragt hinter der Insel aus dem Nebel
+    const castle = prop('geister/schloss'); castle.scale.setScalar(1.3); castle.position.set(-0.5, w.sea.y + 1.2, -15.2); scene.add(castle);
+    const moon = new THREE.Mesh(new THREE.CircleGeometry(9, 48), new THREE.MeshBasicMaterial({ color: '#f4f1dc', fog: false, toneMapped: false })), glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap(), color: '#9fb2ff', transparent: true, opacity: 0.55, fog: false, depthWrite: false, blending: THREE.AdditiveBlending }));
+    moon.position.set(-34, 30, -95); moon.lookAt(0, 0, 0); glow.position.copy(moon.position); glow.scale.setScalar(58); scene.add(glow, moon);
+    // Geheimgänge: Torbogen am Eingang, das Bücherregal darin fährt auf und zu
+    const gates = board.world.branches.map((b, i) => {
+      const a = N.find((n) => n.next.some((id) => N[id].branch === i)), c = N[a.next.find((id) => N[id].branch === i)], f = 0.5, x = a.x + (c.x - a.x) * f, z = a.z + (c.z - a.z) * f, r = Math.atan2(a.x - c.x, a.z - c.z);
+      put('tor', x, z, r, 1.22); const d = put('regal', x, z, r, 1.2), y = d.position.y; doors.push({ branch: b.secret, open: false });
+      const q = doors[i]; let k = 0; anim.push((dt) => { k += Math.sign((q.open ? 1 : 0) - k) * Math.min(Math.abs((q.open ? 1 : 0) - k), dt * 0.7); d.position.y = y - k * 2.9; d.position.x = x + (k > 0 && k < 1 && !calm ? Math.sin(k * 90) * 0.02 : 0); d.visible = k < 1; }); return [x, z, 1.6];
+    });
+    const lamps = N.filter((n, i) => i % 4 === 2).map((n) => free(n, 1.35)), candles = N.filter((n, i) => i % 5 === 0 && i).map((n) => free(n, 1.3));
+    const crypt = [8.4, 1.6], yard = []; for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) yard.push([-1.9 + i * 1.35 + (k % 2) * 0.35, -2.4 + k * 2.1, 0.8]);
+    keep([...crypt, 2.2], ...gates, ...yard, ...lamps.map((q) => [...q, 0.8]), ...candles.map((q) => [...q, 0.7]));
+    put('gruft', ...crypt, -0.35, 1.05);
+    const at = ([x, z], i, s = 1) => ({ x, y: height(x, z), z, r: Math.sin(i * 7.3) * 0.25, s });
+    ['grab1', 'grab2', 'grab3'].forEach((id, k) => scene.add(crowd(`geister/${id}`, yard.filter((_, i) => i % 3 === k).map((q, i) => at(q, i + k, 1.05)))));
+    scene.add(crowd('geister/zaun', [-1.8, 0.2, 2.2].map((x) => ({ x: x + 0.1, y: height(x, -4) - 0.05, z: -4, r: 0 }))));
+    scene.add(crowd('geister/kandelaber', lamps.map((q, i) => at(q, i))), crowd('geister/kerzen', candles.map((q, i) => at(q, i, 1.1))));
+    pools(scene, [...lamps, ...candles].map((q, i) => at(q, i)), 2.3, '#ff9c45');
+    pools(scene, [at([crypt[0] - 0.5, crypt[1] + 1.7], 0)], 2.4, '#4fe0a8');
+    const l = new THREE.PointLight('#ffa050', 20, 9); l.position.set(0.3, height(0.3, 1) + 2.6, 3.2); scene.add(l); if (!calm) anim.push((dt, t) => { l.intensity = 20 * (0.86 + Math.sin(t * 11) * 0.08 + Math.sin(t * 19) * 0.06); });
+    // Bewuchs
+    scene.add(...mixed(['geister/kahl1', 'geister/kahl2'], spots(15, { tall: true, min: 1.8, lo: 0.85, hi: 1.25 })), crowd('geister/kuerbis', spots(11, { min: 1.35, lo: 0.8, hi: 1.25, face: true })), crowd('geister/busch', spots(15, { min: 1.35, lo: 0.75, hi: 1.15 }), wind), crowd('geister/steine', spots(12, { min: 1.3, lo: 0.6, hi: 1.1 })), extra('geister/gras', carpet(480, { lo: 0.55, hi: 1.15 })));
+    // Gespenster ziehen ihre Runden, Fledermäuse kreisen um die Türme
+    [[-1, -0.5, 3.4, 2.4, 0.23], [7.5, 0.5, 2.6, 3, -0.19], [-8.5, 1.5, 1.6, 2.6, 0.27]].forEach(([x, z, a, b, v], i) => {
+      const g = prop('geister/gespenst', { material: ghostMat, shadow: false }); g.scale.setScalar(0.9); scene.add(g);
+      anim.push((dt, t) => { const f = t * v + i * 2; g.position.set(x + Math.cos(f) * a, 2.5 + Math.sin(t * 1.1 + i) * 0.3 + i * 0.1, z + Math.sin(f) * b); g.rotation.y = Math.sin(t * 0.5 + i) * 0.6; });
+    });
+    const bats = Array.from({ length: 7 }, () => { const m = prop('geister/fledermaus', { shadow: false }); scene.add(m); return m; });
+    anim.push((dt, t) => bats.forEach((m, i) => { const f = t * (0.5 + (i % 3) * 0.12) + i * 1.9, r = 4.5 + (i % 4) * 1.6; m.position.set(-0.5 + Math.cos(f) * r, 9 + Math.sin(t * 0.7 + i * 2) * 2.2, -13 + Math.sin(f) * r * 0.55); m.rotation.y = -f; m.scale.set(1.3, 1.3 * Math.sin(t * 13 + i * 2), 1.3); }));
   },
 
   weltraum({ scene, rand, anim }) {

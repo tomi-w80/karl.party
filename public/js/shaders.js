@@ -89,6 +89,23 @@ const WORLD = {
 };
 const std = (o = {}) => new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, ...o });
 export const worldMat = share(extend(std(), 'welt', WORLD));
+/** Gespenster: halb durchsichtig, die Ränder leuchten von selbst. */
+export const ghostMat = share(extend(std({ transparent: true, opacity: 0.86 }), 'geist', { ...WORLD,
+  light: `${WORLD.light} float kG = 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ); totalEmissiveRadiance += diffuseColor.rgb * ( vec3( 0.3, 0.42, 0.62 ) + vec3( 0.35, 0.6, 0.95 ) * kG * kG ); diffuseColor.a *= 0.55 + 0.45 * ss( 0.0, 0.5, vUvK.y * 0.0 + kG + 0.25 );`,
+}));
+/** Dunkelheit über dem Spielfeld von „Licht aus“. Jede Lampe: x, z, Richtung, Helligkeit. */
+export function darkMat(n, half, reach) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, premultipliedAlpha: true,
+    uniforms: { uLamp: { value: Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0)) }, uMe: { value: new THREE.Vector4(0, 0, 0, 0) }, uAim: { value: 0 } },
+    vertexShader: 'varying vec2 vP; void main() { vec4 w = modelMatrix * vec4( position, 1.0 ); vP = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `varying vec2 vP; uniform vec4 uLamp[ ${n} ]; uniform vec4 uMe; uniform float uAim;
+      float cone( vec2 o, float dir, float soft ) { vec2 d = vP - o; float l = length( d ), a = atan( d.x, d.y ) - dir; a = abs( atan( sin( a ), cos( a ) ) );
+        return max( smoothstep( ${(half + 0.04).toFixed(3)}, ${(half - 0.07).toFixed(3)}, a ) * smoothstep( ${reach.toFixed(2)}, ${(reach - 1).toFixed(2)}, l ) * ( 1.0 - 0.35 * l / ${reach.toFixed(2)} ), smoothstep( 1.0, 0.2, l ) * soft ); }
+      void main() { float warm = 0.0, dim = uMe.w * 0.72 * smoothstep( 2.3, 0.3, length( vP - uMe.xy ) ); for ( int i = 0; i < ${n}; i ++ ) if ( uLamp[ i ].w > 0.01 ) warm = max( warm, uLamp[ i ].w * cone( uLamp[ i ].xy, uLamp[ i ].z, 1.0 ) );
+        dim = max( dim, uAim * uMe.w * 0.3 * cone( uMe.xy, uMe.z, 0.0 ) ); float a = 0.94 * ( 1.0 - max( warm, dim ) ); gl_FragColor = vec4( vec3( 0.02, 0.025, 0.07 ) * a + vec3( 0.34, 0.27, 0.13 ) * warm, a ); }`,
+  });
+}
 /** Pflanzen: biegen sich im Wind, je höher, desto stärker. */
 export const windMat = share(extend(std({ side: THREE.DoubleSide }), 'wind', {
   ...WORLD, flat: true,

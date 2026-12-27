@@ -57,6 +57,9 @@ const FX = {
   go: () => tone(880, 0.45, { vol: 0.32, type: 'square' }),
   end: () => { noise(0.35, { f: 2600, vol: 0.12, type: 'highpass' }); seq([1047, 1047, 1047], 0.13, { vol: 0.25, type: 'square', len: 0.12 }); },
   win: () => { seq([523, 523, 523, 698, 880, 784, 698, 880, 1047], 0.14, { vol: 0.26, type: 'square', len: 0.24 }); },
+  knarr: () => { for (let i = 0; i < 7; i++) tone(95 + i * 9 + (i % 2) * 22, 0.13, { at: i * 0.15, vol: 0.2, type: 'sawtooth', to: 70 + i * 8 }); noise(1.2, { f: 160, to: 90, vol: 0.3 }); },
+  spuk: () => { tone(330, 0.7, { vol: 0.24, type: 'sine', to: 620 }); tone(620, 0.9, { at: 0.6, vol: 0.24, type: 'sine', to: 260 }); tone(270, 1, { at: 1.5, vol: 0.2, type: 'sine', to: 480 }); },
+  klick: () => { noise(0.05, { f: 3200, vol: 0.3, type: 'highpass' }); tone(1800, 0.05, { vol: 0.12, type: 'square' }); },
   wave: () => noise(1.3, { f: 200, to: 1800, vol: 0.4 }),
 };
 export function sfx(name, arg) { if (ctx && on && ctx.state === 'running') FX[name]?.(arg); }
@@ -69,6 +72,7 @@ const MOOD = {
   nordsee: { root: 62, bpm: 100, scale: [0, 2, 4, 5, 7, 9, 10], prog: [0, 6, 3, 0], lead: 'triangle' },
   burg: { root: 57, bpm: 104, scale: [0, 2, 3, 5, 7, 9, 10], prog: [0, 6, 5, 4], lead: 'sawtooth' },
   alpen: { root: 65, bpm: 126, scale: [0, 2, 4, 5, 7, 9, 11], prog: [0, 4, 4, 0], lead: 'square', waltz: true },
+  geister: { root: 57, bpm: 88, scale: [0, 2, 3, 5, 7, 8, 11], prog: [0, 5, 3, 4], lead: 'triangle', waltz: true },
   jahrmarkt: { root: 64, bpm: 138, scale: [0, 2, 4, 5, 7, 9, 11], prog: [0, 4, 0, 3], lead: 'square', waltz: true },
   weltraum: { root: 58, bpm: 96, scale: [0, 2, 3, 5, 7, 8, 10], prog: [0, 5, 2, 6], lead: 'triangle' },
 };

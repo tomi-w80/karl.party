@@ -3,8 +3,8 @@
 Ein Party-Brettspiel für den Browser. Jeder spielt auf dem eigenen Handy, ohne App und ohne Konto. Ihr würfelt euch über ein 3D-Spielbrett, kauft bei Karl Kronen und tretet nach jeder Runde in einem Minispiel an.
 
 - 2 bis 8 Mitspieler, freie Plätze übernimmt auf Wunsch der Computer
-- 6 Welten mit eigenem Spielbrett und eigenen Ereignissen
-- 17 Minispiele: 5 gibt es überall, 2 nur in der jeweiligen Welt
+- 7 Welten mit eigenem Spielbrett und eigenen Ereignissen
+- 19 Minispiele: 5 gibt es überall, 2 nur in der jeweiligen Welt
 - Spielfiguren mit euren Fotos: Selfie, Bild aus der Galerie oder gezeichnetes Gesicht
 - Zuschauer-Ansicht für den Fernseher
 
@@ -17,19 +17,34 @@ Du brauchst Docker mit dem Compose-Plugin.
 ```bash
 git clone https://github.com/tomi-w80/Karl.party.git
 cd Karl.party
-docker compose up -d --build
+docker compose up -d
 ```
 
-Das Spiel läuft dann auf `http://DEIN-SERVER:3000`. Einen anderen Port wählst du so:
+Docker lädt dabei das fertige Image `ghcr.io/tomi-w80/karl.party`, das GitHub nach jeder Änderung baut. Das Spiel läuft dann auf `http://DEIN-SERVER:3000`. Einen anderen Port wählst du so:
 
 ```bash
-KARL_PORT=8080 docker compose up -d --build
+KARL_PORT=8080 docker compose up -d
 ```
 
-Aktualisieren:
+Damit der Port auch später gilt, trägst du `KARL_PORT=8080` in die Datei `.env` ein (Vorlage: `.env.example`).
+
+### Updates kommen von selbst
+
+Zusammen mit dem Spiel startet [Watchtower](https://github.com/nicholas-fedor/watchtower). Es sieht jede Stunde nach, ob es ein neues Image gibt, und startet Karl Party damit neu.
+
+- Solange ein Raum offen ist, wartet das Update bis zur nächsten Stunde. Laufende Partien werden also nicht unterbrochen.
+- Watchtower fasst nur Karl Party an, keine anderen Container auf deinem Server.
+- Es braucht Docker ab Version 24 und Zugriff auf den Docker-Socket. Damit hat es weitgehende Rechte auf dem Server. Wer das nicht möchte, startet mit `docker compose up -d karl-party` nur das Spiel und aktualisiert von Hand: `docker compose pull && docker compose up -d karl-party`.
+- Ändert sich `docker-compose.yml` selbst, brauchst du einmal `git pull && docker compose up -d`.
+
+Was Watchtower zuletzt getan hat, zeigt `docker logs karl-party-watchtower`.
+
+### Selbst bauen
+
+Mit eigenen Änderungen am Quellcode baust du das Image auf dem Server. Watchtower lässt es dann in Ruhe:
 
 ```bash
-git pull && docker compose up -d --build
+docker compose -f docker-compose.yml -f docker-compose.bauen.yml up -d --build karl-party
 ```
 
 ### Hinter einem Reverse Proxy
@@ -105,6 +120,7 @@ Der Datenschutztext beschreibt, was dieses Programm tut. Änderst du das Program
 | Karlspitze | Eine Lawine spült alle ins Tal, die weit oben stehen | Schollenschubsen, Riesenslalom |
 | Karl-Orbit | Das Wurmloch tauscht dich mit jemand anderem | Raketenflug, Funkspruch |
 | Karls Jahrmarkt | Die Achterbahn fährt dich ein Stück weiter, am Glücksrad gewinnst oder verlierst du Taler | Autoscooter, Dosenwerfen |
+| Geisterschloss | Ein Gespenst klaut jemandem Taler und bringt sie jemand anderem, zwei Geheimgänge öffnen und schließen sich im Wechsel | Licht aus, Geisterfoto |
 
 Überall dabei: Talerregen, Heiße Kartoffel, Fahndung, Punktlandung und „Wer ist das?“ mit euren eigenen Fotos.
 

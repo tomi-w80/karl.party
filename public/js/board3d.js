@@ -4,7 +4,7 @@ import { buildBoard } from '/shared/worlds.js';
 import { rng } from '/shared/rules.js';
 import { prop, crowd, mat, sky, lights, disposeScene, Pawn, Burst, calm } from './stage.js';
 import { decorate } from './props.js';
-import { terrainMat, heightMap, surroundings, nebula, beam, lacquer } from './shaders.js';
+import { terrainMat, heightMap, surroundings, nebula, beam, lacquer, ghostMat } from './shaders.js';
 import { ready } from './models.js';
 import { INK } from './art.js';
 
@@ -42,7 +42,7 @@ export class Board3D {
     this.rand = rng(worldId.length * 977 + 13);
     if (w.ground) this.terrain(); else this.scene.add(nebula());
     this.tiles();
-    decorate[worldId]({ scene: this.scene, rand: this.rand, height: (x, z) => this.height(x, z), spots: (n, o) => this.spots(n, o), carpet: (n, o) => this.carpet(n, o), keep: (...list) => { this.used = list; }, anim: this.anim, board: this.board, w });
+    decorate[worldId]({ scene: this.scene, rand: this.rand, height: (x, z) => this.height(x, z), spots: (n, o) => this.spots(n, o), carpet: (n, o) => this.carpet(n, o), keep: (...list) => { this.used = list; }, anim: this.anim, board: this.board, w, doors: this.doors = [] });
     this.crown = new THREE.Group();
     this.crownM = new THREE.Group(); const gold = prop('allgemein/krone'); gold.scale.setScalar(1.7); this.crownM.add(gold);
     this.karl = prop('allgemein/karl'); this.karl.scale.setScalar(0.95);
@@ -174,7 +174,7 @@ export class Board3D {
 
   // ---------- Figuren ----------
   /** Gleicht die Figuren mit dem Spielstand ab. */
-  sync(players, { crown = null, flood = false } = {}) {
+  sync(players, { crown = null, flood = false, passage = null } = {}) {
     const ids = new Set(players.map((p) => p.id));
     for (const [id, pw] of this.pawns) if (!ids.has(id)) { this.derail(pw.q[0]); this.scene.remove(pw.root); pw.dispose(); this.pawns.delete(id); }
     const best = Math.min(...players.map((p) => p.place));
@@ -192,6 +192,7 @@ export class Board3D {
     }
     if (crown !== null && crown !== this.crownAt) this.setCrown(crown);
     if (crown === null) { this.crown.visible = false; this.crownAt = null; }
+    for (const d of this.doors) d.open = this.mode !== 'attract' && d.branch === passage;
     if (this.sea && this.w.sea.flood !== undefined) this.seaTo = flood ? this.w.sea.flood : this.w.sea.y;
   }
   slot(w, _n) {
@@ -223,6 +224,24 @@ export class Board3D {
     for (let i = 0; i <= n * 5; i++) { const f = i / (n * 5), t = a.line.getTangent(f); d.position.copy(a.line.getPoint(f)); d.position.y -= 0.05; d.rotation.set(0, Math.atan2(t.x, t.z), 0); d.updateMatrix(); ties.setMatrixAt(i, d.matrix); }
     g.add(ties); a.car = prop('jahrmarkt/wagen'); g.add(a.car); this.scene.add(g);
   }
+  /** Das Gespenst nimmt `from` Taler ab und fliegt damit zu `to`. */
+  spook(from, to) {
+    const A = this.pawns.get(from), B = this.pawns.get(to); if (!A || !B) return;
+    this.haunt?.();
+    const g = new THREE.Group(), m = prop('geister/gespenst', { material: ghostMat, shadow: false }), c = prop('allgemein/taler'); c.position.set(0, 0.95, 0.75); c.visible = false; m.scale.setScalar(1.25); g.add(m, c); this.scene.add(g);
+    const p = new THREE.Vector3(), q = new THREE.Vector3(), up = (v, w, h) => v.copy(w.root.position).add(new THREE.Vector3(0, h, -0.5)); let t = 0, hit = false; up(g.position, A, 6);
+    const f = (dt) => {
+      t += calm ? dt / 0.3 : dt;
+      if (t < 1.3) { up(q, A, 0.9); up(p, A, 6); g.position.lerpVectors(p, q, smooth(0, 1.1, t)); g.rotation.y = Math.sin(t * 9) * 0.3; } else if (t < 3.1) {
+        const e = smooth(1.3, 3, t); up(p, A, 0.9); up(q, B, 0.9); g.position.lerpVectors(p, q, e); g.position.y += Math.sin(e * Math.PI) * 2.4; g.rotation.y = Math.atan2(q.x - p.x, q.z - p.z) * 0.6;
+        if (!c.visible) { c.visible = true; this.burst.fire(p.x, p.y + 0.6, p.z, { n: 14, colors: ['#ffc21a', '#cfe0ff'], v: 3 }); }
+        if (Math.random() < 0.4) this.burst.fire(g.position.x, g.position.y + 0.5, g.position.z, { n: 1, colors: ['#bcd4ff', '#ffc21a'], v: 1, up: 1, size: 0.12, life: 0.7 });
+      } else { if (!hit) { hit = true; c.visible = false; this.burst.fire(g.position.x, g.position.y + 0.8, g.position.z, { n: 18, colors: ['#ffc21a', '#fff1a8'], v: 3, up: 5 }); } g.position.y += dt * 3 * (calm ? 3 : 1); g.scale.setScalar(Math.max(0.01, 1 - (t - 3.1) * 1.1)); }
+      c.rotation.y += dt * 5; if (t > 4) { this.haunt(); this.follow(to); }
+    };
+    this.chase = g; this.haunt = () => { this.scene.remove(g); this.chase = null; const i = this.anim.indexOf(f); if (i >= 0) this.anim.splice(i, 1); this.haunt = null; };
+    this.anim.push(f);
+  }
   derail(a) { if (!a?.track) return; this.scene.remove(a.track); a.track.traverse((o) => { if (o.isMesh && o !== a.car) { o.geometry.dispose(); o.material.dispose(); o.dispose?.(); } }); a.track = null; }
   setCrown(id) {
     const n = this.board.nodes[id];
@@ -250,7 +269,7 @@ export class Board3D {
 
   update(dt, t) {
     this.t = t;
-    for (const f of this.anim) f(calm ? dt * 0.3 : dt, t);
+    for (const f of [...this.anim]) f(calm ? dt * 0.3 : dt, t);
     if (this.crown.visible) {
       this.crownPop = Math.min(1, (this.crownPop ?? 1) + dt * 1.6);
       const s = this.crownPop < 1 ? 1 + Math.sin(this.crownPop * Math.PI) * 0.5 : 1;
@@ -317,7 +336,7 @@ export class Board3D {
     if (this.over) { // ganze Insel samt Karl ins Bild
       const xs = this.board.nodes.map((n) => n.x), lo = Math.min(...xs) - 2.6, hi = Math.max(...xs) + 3.4;
       tx = (lo + hi) / 2; ty = 0; tz = 0; d = Math.max(40, (hi - lo) / 2 / (0.384 * Math.max(0.42, this.port || 1)) * 0.98);
-    } else if (nd) { tx = nd.x; ty = nd.y + 1; tz = nd.z; } else if (w) { tx = w.root.position.x; ty = Math.min(w.root.position.y, 7) + 1; tz = w.root.position.z; } else { tx = 0; ty = 0; tz = 0; d *= 1.6; }
+    } else if (this.chase) { const q = this.chase.position; tx = q.x; ty = Math.min(q.y, 4); tz = q.z; } else if (nd) { tx = nd.x; ty = nd.y + 1; tz = nd.z; } else if (w) { tx = w.root.position.x; ty = Math.min(w.root.position.y, 7) + 1; tz = w.root.position.z; } else { tx = 0; ty = 0; tz = 0; d *= 1.6; }
     if (c.pan) { this.panT -= dt; if (this.panT <= 0) c.pan = null; else { tx = c.pan.x; tz = c.pan.z; } }
     d *= this.fullK || 1;
     if (this.cut !== false) { this.cut = false; Object.assign(c, { x: 0, y: 0, z: 0, d: d * 2 }); }

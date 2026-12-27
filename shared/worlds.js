@@ -139,6 +139,32 @@ export const WORLDS = [
       { from: [-1.5, 6.5], to: [0, -6.5], pts: [[-1.8, 0.4, 2.5], [-0.6, 0.5, -2.5]], types: 'ribe', label: 'Budengasse' },
     ],
   },
+  {
+    id: 'geister',
+    name: 'Geisterschloss',
+    tagline: 'Nebel, Kerzenlicht und ein Gespenst mit klebrigen Fingern.',
+    eventName: 'Das Gespenst geht um',
+    eventHint: 'Es klaut jemandem Taler und bringt sie jemand anderem.',
+    ui: { main: '#5b4fc4', deep: '#1b1838', soft: '#e6e4fb' },
+    sky: ['#141a42', '#6a72a6'], sun: ['#c4d2ff', 2.7],
+    tint: '#93a9bd', rock: '#a39fc0',
+    dusk: 0.8,
+    ground: '#5c7a68', high: '#7f9a86', side: '#5a5574',
+    trail: '#9c93a8',
+    sea: { kind: 'clouds', colors: ['#6c76a8', '#2b3160', '#b9c2e6'], y: -1.1 },
+    path: '#c9c3da',
+    drop: 3, noise: 0.28,
+    loop: {
+      pts: [[-12.5, 0.2, 6], [-7, 0.1, 8.8], [-0.5, 0.2, 8], [6, 0.3, 8.8], [12, 0.5, 6.5], [12.5, 0.9, 0.5],
+        [10.5, 1.4, -5], [5, 1.7, -8], [-1, 1.8, -7], [-7, 1.4, -8.5], [-12.5, 0.9, -5.5], [-11, 0.4, 0]],
+      types: 'sbibrebkbribebbrkbebribbrkbebibr',
+    },
+    // Geheimgänge: je Runde ist genau einer offen.
+    branches: [
+      { from: [-5, 8.6], to: [-5, -8], pts: [[-5.2, 0.4, 4], [-4.6, 0.9, -1], [-5, 1.2, -4.5]], types: 'birebk', label: 'Geheimgang', secret: 0 },
+      { from: [5, 8.7], to: [5, -8], pts: [[4.8, 0.5, 4], [4.2, 1, -0.5], [4.8, 1.4, -4.5]], types: 'riebib', label: 'Gruftgang', secret: 1 },
+    ],
+  },
 ];
 
 export const worldById = (id) => WORLDS.find((w) => w.id === id) || WORLDS[0];

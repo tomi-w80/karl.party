@@ -35,6 +35,9 @@ services:
     restart: unless-stopped
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+    labels:
+      # Damit sich ein zweiter Watchtower auf demselben Server nicht mit diesem beißt
+      com.centurylinklabs.watchtower.scope: karl-party
     environment:
       TZ: ${TZ:-Europe/Berlin}
       WATCHTOWER_POLL_INTERVAL: "3600"

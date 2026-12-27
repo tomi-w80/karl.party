@@ -33,6 +33,7 @@ export class Room {
     this.order = [];
     this.crown = null;
     this.flood = false;
+    this.passage = null; // offener Geheimgang im Geisterschloss
     this.prompt = null;
     this.mg = null;
     this.final = null;
@@ -71,7 +72,7 @@ export class Room {
         id: p.id, name: p.name, color: p.color, bot: p.bot, online: p.bot || p.online, av: p.av,
         coins: p.coins, crowns: p.crowns, pos: p.pos, items: p.items, place: p.place,
       })),
-      order: this.order, turn: this.turn, crown: this.crown, flood: this.flood,
+      order: this.order, turn: this.turn, crown: this.crown, flood: this.flood, passage: this.passage,
       prompt: this.prompt && { id: this.prompt.id, pid: this.prompt.pid, kind: this.prompt.kind, data: this.prompt.data, left: Math.max(0, this.prompt.ends - now) },
       mg: this.mg && { key: this.mg.key, id: this.mg.id, seed: this.mg.seed, ready: this.mg.ready, startIn: this.mg.startAt ? this.mg.startAt - now : null,
         dur: MINIGAMES[this.mg.id].dur, live: this.mg.live, results: this.mg.results },
@@ -335,6 +336,7 @@ export class Room {
       this.say('Endspurt! Ab jetzt zählen Plus- und Minusfelder doppelt.');
       await this.sleep(2600);
     }
+    if (this.world === 'geister') await this.movePassage();
     if (this.world === 'nordsee') {
       const flood = this.round % 3 === 0;
       if (flood !== this.flood) {
@@ -350,6 +352,16 @@ export class Room {
         }
       }
     }
+  }
+
+  /** Im Geisterschloss ist je Runde genau ein Geheimgang offen. Wer schon drin ist, kommt immer heraus. */
+  async movePassage() {
+    const list = this.board.world.branches;
+    this.passage = this.round % list.length === 1 ? 0 : 1;
+    this.ev('gang', { open: this.passage });
+    this.sync();
+    this.say(`Es knarrt in den Mauern! Diese Runde ist der ${list[this.passage].label} offen.`);
+    await this.sleep(3000);
   }
 
   async teleport(p, to, style) {
@@ -399,7 +411,7 @@ export class Room {
           const b = n.branch >= 0 ? this.board.world.branches[n.branch] : null;
           return {
             to: id, label: b ? b.label : 'Hauptweg', crown: distance(this.board, id, this.crown) + 1, toll: b?.toll || 0,
-            blocked: b?.tide && this.flood ? 'überflutet' : b?.toll && p.coins < b.toll ? 'zu wenig Taler' : null,
+            blocked: b?.tide && this.flood ? 'überflutet' : b?.secret !== undefined && b.secret !== this.passage ? 'verschlossen' : b?.toll && p.coins < b.toll ? 'zu wenig Taler' : null,
           };
         });
         const open = opts.filter((o) => !o.blocked);
@@ -555,6 +567,7 @@ export class Room {
 
   async event(p) {
     const b = this.board, w = b.world;
+    if (w.id === 'geister') return this.haunt(p);
     if (b.nodes[p.pos].ride) return b.nodes[p.pos].ride === 'bahn' ? this.coaster(p) : this.luckyWheel(p);
     this.say(`${w.eventName}! ${w.eventHint}`);
     await this.sleep(2300);
@@ -597,6 +610,26 @@ export class Room {
     this.ev('tele', { pid: p.id, to, style: 'coaster' });
     this.sync();
     await this.sleep(2600);
+  }
+
+  /** Das Gespenst nimmt irgendwem 4 bis 9 Taler ab und bringt sie jemand anderem. */
+  async haunt(p) {
+    this.say(`${this.board.world.eventName}! ${this.board.world.eventHint}`);
+    await this.sleep(2300);
+    const rich = this.players.filter((q) => q.coins > 0);
+    if (!rich.length) {
+      this.say(`Hier ist nichts zu holen. Aus Mitleid bekommt ${p.name} 3 Taler.`);
+      this.coins(p, 3); this.sync(); await this.sleep(1800);
+      return;
+    }
+    const from = pick(rich), to = pick(this.players.filter((q) => q !== from)), n = Math.min(from.coins, 4 + randomInt(6));
+    this.ev('spuk', { from: from.id, to: to.id, n });
+    await this.sleep(1300);
+    this.coins(from, -n); this.sync();
+    await this.sleep(1900);
+    this.coins(to, n); this.sync();
+    this.say(`${n === 1 ? 'Ein Taler wandert' : `${n} Taler wandern`} von ${from.name} zu ${to.name}.`);
+    await this.sleep(2000);
   }
 
   async luckyWheel(p) {
@@ -731,6 +764,7 @@ export class Room {
     else if (id === 'maulwurf') score = 10 + u * 26;
     else if (id === 'turmbau') { score = 4 + u * 16; end = 9000 + score * 1200; }
     else if (id === 'weristdas') score = 130 + u * 340;
+    else if (id === 'geisterfoto') score = 22 + u * 40;
     else if (id === 'dosenwerfen') score = 14 + u * 34;
     else if (id === 'rakete') score = 4 + u * 14;
     else { score = 3 + u * 7; end = 8000 + score * 3500; }

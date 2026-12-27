@@ -41,6 +41,77 @@ const text = (g, s, x, y, size, color, stroke) => {
 const rr = (g, x, y, w, hh, r) => { g.beginPath(); g.roundRect(x, y, w, hh, r); g.fill(); };
 const komma = (n, d) => n.toFixed(d).replace('.', ',');
 
+// ---------- Geisterfoto ----------
+function geisterfoto(ctx) {
+  const { el, rand, players, img } = ctx, W = 360, H = 520, FX = W / 2, FY = 205, FS = 100, FILM = 8, END = 39;
+  const area = h('div.fill'); el.append(area);
+  // Alle bekommen dieselben Erscheinungen. Jede dritte bis vierte ist Karl im Nachthemd.
+  const karl = new Image(); karl.src = ctx.karl;
+  const order = rand.shuffle(players), list = []; let at = 2.2, sinceKarl = 0;
+  for (let i = 0; at < END - 1; i++) {
+    const k = i > 1 && (sinceKarl >= 3 || rand() < 0.28); sinceKarl = k ? 0 : sinceKarl + 1;
+    const a = rand() * 6.28, quick = Math.min(1, i / 11), off = i < 2 ? 0 : rand.range(-22, 22);
+    list.push({ k, who: order[i % order.length], tm: at, vx: Math.cos(a) * (55 + quick * 75), vy: Math.sin(a) * (26 + quick * 40), ox: off, oy: off * 0.6, w: 0.62 - quick * 0.26, s: rand.range(0.92, 1.12), hue: i, got: false });
+    at += rand.range(2.1, 3.1) - quick * 0.55;
+  }
+  let t = ctx.late / 1000, score = ctx.had, used = Math.min(FILM, Math.round(ctx.part * FILM)), flash = 0, wait = 0, prints = [], over = used >= FILM;
+  const glow = (o) => Math.exp(-(((t - o.tm) / o.w) ** 2)), pos = (o) => { const d = t - o.tm; return [FX + o.ox + o.vx * d, FY + o.oy + o.vy * d + Math.sin(t * 2.2 + o.hue) * 7]; };
+  const value = (o) => { const [x, y] = pos(o); return glow(o) * Math.max(0, 1 - Math.max(0, Math.hypot(x - FX, y - FY) - 12) / (FS * 0.95)); };
+  const spook = (g, o, x, y, a, s) => {
+    g.save(); g.translate(x, y); g.scale(s, s); g.globalAlpha = a;
+    if (a > 0.3) { const gl = g.createRadialGradient(0, 0, 20, 0, 0, 112); gl.addColorStop(0, `rgba(170,200,255,${(a * 0.5).toFixed(3)})`); gl.addColorStop(1, 'rgba(170,200,255,0)'); g.fillStyle = gl; g.fillRect(-115, -115, 230, 230); }
+    const sway = Math.sin(t * 3 + o.hue) * 5; g.fillStyle = o.k ? '#f3e7d2' : '#e3ecff'; g.beginPath(); g.moveTo(-44, -8); g.bezierCurveTo(-44, -78, 44, -78, 44, -8); g.lineTo(52 + sway, 72);
+    for (let i = 0; i < 5; i++) { const x0 = 52 - i * 21 + sway; g.quadraticCurveTo(x0 - 5, 88 + Math.sin(t * 5 + i) * 5, x0 - 10.5, 72); g.quadraticCurveTo(x0 - 15, 60, x0 - 21, 72); } g.closePath(); g.fill();
+    g.fillStyle = 'rgba(70,80,140,.16)'; g.beginPath(); g.ellipse(-24, 40, 5, 34, 0.1, 0, 7); g.ellipse(18, 44, 6, 32, -0.1, 0, 7); g.fill();
+    if (o.k) { if (karl.complete && karl.naturalWidth) g.drawImage(karl, -40, -70, 80, 83); g.fillStyle = '#c9333a'; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(0, 26 + i * 15, 3.4, 0, 7); g.fill(); } } else disc(g, img(o.who.id), 0, -16, 30, '#ffffff', 0.08);
+    g.restore();
+  };
+  const room = (g, v) => {
+    const vw = v.x1 - v.x0, vh = v.y1 - v.y0; g.fillStyle = '#332c57'; g.fillRect(v.x0, v.y0, vw, vh);
+    g.fillStyle = '#3b3363'; for (let x = Math.floor(v.x0 / 36) * 36; x < v.x1; x += 36) g.fillRect(x, v.y0, 18, vh);
+    // Fenster mit Mond
+    g.fillStyle = '#1d1838'; g.beginPath(); g.moveTo(22, 200); g.lineTo(22, 92); g.quadraticCurveTo(68, 30, 114, 92); g.lineTo(114, 200); g.fill(); g.fillStyle = '#5a6bb8'; g.beginPath(); g.moveTo(30, 192); g.lineTo(30, 96); g.quadraticCurveTo(68, 44, 106, 96); g.lineTo(106, 192); g.fill();
+    g.fillStyle = '#f4f1dc'; g.beginPath(); g.arc(82, 98, 14, 0, 7); g.fill(); g.fillStyle = '#1d1838'; g.fillRect(66, 60, 4, 134); g.fillRect(30, 134, 76, 4);
+    // Ahnenbild
+    g.fillStyle = '#b8863a'; rr(g, 252, 74, 78, 98, 5); g.fillStyle = '#1f1a3a'; g.fillRect(260, 82, 62, 82); g.fillStyle = '#6a5f94'; g.beginPath(); g.ellipse(291, 160, 24, 26, 0, 3.14, 6.29); g.arc(291, 116, 14, 0, 7); g.fill(); g.fillStyle = '#fff'; const e = Math.sin(t * 0.8) * 2.4; g.fillRect(284 + e, 113, 3, 4); g.fillRect(295 + e, 113, 3, 4);
+    // Täfelung, Kommode, Kerzen
+    g.fillStyle = '#241e44'; g.fillRect(v.x0, 330, vw, v.y1 - 330); g.fillStyle = '#463c72'; g.fillRect(v.x0, 324, vw, 9); g.strokeStyle = '#352c5c'; g.lineWidth = 3; for (let x = Math.floor(v.x0 / 60) * 60 + 6; x < v.x1; x += 60) g.strokeRect(x, 346, 48, v.y1 - 360);
+    for (const [x, hh] of [[18, 34], [336, 44], [318, 28]]) { const f = 0.8 + Math.sin(t * 11 + x) * 0.12; const gl = g.createRadialGradient(x, 318 - hh, 3, x, 318 - hh, 60); gl.addColorStop(0, `rgba(255,180,90,${0.5 * f})`); gl.addColorStop(1, 'rgba(255,180,90,0)'); g.fillStyle = gl; g.fillRect(x - 60, 258 - hh, 120, 120); g.fillStyle = '#efe6d2'; g.fillRect(x - 5, 326 - hh, 10, hh); g.fillStyle = '#ffc65a'; g.beginPath(); g.ellipse(x, 317 - hh, 4, 9 * f, 0, 0, 7); g.fill(); }
+  };
+  const shoot = () => {
+    if (over || wait > 0 || t > END) return;
+    let best = null, bv = 0; for (const o of list) if (!o.got) { const q = value(o); if (q > bv) { bv = q; best = o; } }
+    used++; wait = 0.55; flash = 1; let pts = 0, word = 'Nichts drauf';
+    if (best && bv > 0.12) { best.got = true; if (best.k) { pts = -5; word = 'Das war Karl!'; } else { pts = Math.max(1, Math.round(bv * 10)); word = pts > 8 ? 'Perfekt!' : pts > 5 ? 'Schön!' : pts > 2 ? 'Verwackelt' : 'Kaum zu sehen'; } }
+    // Abzug: genau der Ausschnitt im Sucher
+    const c = document.createElement('canvas'); c.width = c.height = 120; const q = c.getContext('2d'), k = 120 / (FS * 2); q.setTransform(k, 0, 0, k, -(FX - FS) * k, -(FY - FS) * k); room(q, { x0: 0, x1: W, y0: 0, y1: H });
+    if (best) { const [x, y] = pos(best); spook(q, best, x, y, 0.12 + 0.88 * glow(best), best.s); }
+    prints.push({ c, pts, word, t: 0, i: used - 1 }); score += pts; ctx.sfx('klick'); setTimeout(() => ctx.sfx(pts > 0 ? 'good' : 'bad'), 120);
+    ctx.score(score, used / FILM); if (used >= FILM) { over = true; setTimeout(() => ctx.done(score), 1700); }
+  };
+  const b = board(area, W, H, (g, dt, v) => {
+    t += dt; wait -= dt; flash = Math.max(0, flash - dt * 4); room(g, v);
+    for (const o of list) if (!o.got && Math.abs(t - o.tm) < 3.2) { const [x, y] = pos(o); if (x > v.x0 - 120 && x < v.x1 + 120) spook(g, o, x, y, Math.min(1, 3.2 - Math.abs(t - o.tm)) * (0.13 + 0.87 * glow(o)), o.s); }
+    // Außerhalb des Suchers ist es dunkler
+    g.fillStyle = 'rgba(10,6,30,.45)'; g.beginPath(); g.rect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0); g.roundRect(FX - FS, FY - FS, FS * 2, FS * 2, 18); g.fill('evenodd');
+    g.strokeStyle = '#fff'; g.lineWidth = 5; g.lineCap = g.lineJoin = 'round'; for (const sx of [-1, 1]) for (const sy of [-1, 1]) { g.beginPath(); g.moveTo(FX + sx * FS, FY + sy * (FS - 34)); g.lineTo(FX + sx * FS, FY + sy * FS); g.lineTo(FX + sx * (FS - 34), FY + sy * FS); g.stroke(); }
+    g.lineWidth = 2.5; g.globalAlpha = 0.7; g.beginPath(); g.moveTo(FX - 9, FY); g.lineTo(FX + 9, FY); g.moveTo(FX, FY - 9); g.lineTo(FX, FY + 9); g.stroke(); g.globalAlpha = 1;
+    // Abzüge in zwei Reihen, leere Plätze zeigen den restlichen Film
+    for (let i = 0; i < FILM; i++) { const x = 48 + (i % 4) * 88, y = 378 + Math.floor(i / 4) * 86; if (i >= used) { g.fillStyle = 'rgba(255,255,255,.16)'; rr(g, x - 34, y - 36, 68, 74, 6); } else if (!prints.some((p) => p.i === i)) { g.fillStyle = '#8d86a8'; rr(g, x - 34, y - 36, 68, 74, 6); } }
+    for (const p of prints) {
+      p.t += dt; const f = Math.min(1, Math.max(0, (p.t - 0.75) / 0.35)), e = f * f * (3 - 2 * f), x = FX + (48 + (p.i % 4) * 88 - FX) * e, y = FY + (378 + Math.floor(p.i / 4) * 86 - FY) * e, s = 1.9 - 0.9 * e;
+      g.save(); g.translate(x, y); g.rotate((1 - e) * -0.06 + Math.sin(p.i * 5) * 0.05); g.scale(s, s); g.fillStyle = '#fbf8f0'; rr(g, -34, -36, 68, 74, 4); g.drawImage(p.c, -29, -31, 58, 50);
+      text(g, p.pts > 0 ? `+${p.pts}` : p.pts < 0 ? `−${-p.pts}` : '0', 0, 29, 15, p.pts > 0 ? '#1fa84a' : '#ef3340'); g.restore();
+      if (p.t < 0.95) text(g, p.word, FX, FY - FS - 28, 27, p.pts > 0 ? '#ffc21a' : '#ff8f9a', INK);
+    }
+    if (flash > 0) { g.fillStyle = `rgba(255,255,255,${flash * 0.85})`; g.fillRect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0); }
+    text(g, String(score), FX, Math.max(v.y0 + 30, 34), 40, '#fff', INK);
+  });
+  area.onpointerdown = (e) => { e.preventDefault(); shoot(); };
+  const key = (e) => { if (e.key === ' ' && !e.repeat) { e.preventDefault(); shoot(); } }; addEventListener('keydown', key);
+  return { stop: () => score, destroy: () => { removeEventListener('keydown', key); b.destroy(); } };
+}
+
 // ---------- Fahndung ----------
 function fahndung(ctx) {
   const { el, rand, players, img } = ctx;
@@ -462,4 +533,4 @@ function dosenwerfen(ctx) {
   return { stop: () => score, destroy: () => { b.destroy(); removeEventListener('keydown', key); } };
 }
 
-export const GAMES = { weristdas, dosenwerfen, fahndung, punktlandung, maulwurf, krabben, turmbau, slalom, rakete, funkspruch };
+export const GAMES = { geisterfoto, weristdas, dosenwerfen, fahndung, punktlandung, maulwurf, krabben, turmbau, slalom, rakete, funkspruch };
