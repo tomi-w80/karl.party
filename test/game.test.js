@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WebSocket } from 'ws';
 import { WORLDS, buildBoard, distance } from '../shared/worlds.js';
-import { MINIGAMES, ITEMS, FIELDS, RULES, rankScores, gamesForWorld, playable, modeFor, teamScores, formatScore, COLORS } from '../shared/rules.js';
+import { MINIGAMES, ITEMS, FIELDS, RULES, rankScores, gamesForWorld, playable, modeFor, teamScores, formatScore, COLORS, STIFTE, rng } from '../shared/rules.js';
 import { Arena, HW, HH } from '../server/arena.js';
+import { Malen, RUNDEN } from '../server/malen.js';
+import { WORTE, MIT_BILD, bild, auswahl } from '../server/worte.js';
 import { Room } from '../server/room.js';
 import { createApp } from '../server/index.js';
 
@@ -377,6 +379,64 @@ test('Riesenküche: Goldbraun landet man kurz vor Karl, verbrannt irgendwo, aber
     if (k % 2 === 0) { const d = distance(r.board, q.pos, r.crown); assert.ok(d >= 2 && d <= 6, `Abstand ${d}`); }
   }
   r.destroy();
+});
+
+const maler = (n, mode = 'f', bot = false, seed = 5) => new Malen(Array.from({ length: n }, (_, i) => ({ id: `p${i}`, bot, team: i % 2 ? 'blau' : 'rot' })), seed, { mode });
+const bis = (m, ph) => { for (let i = 0; i < 4000 && m.ph !== ph && !m.done; i++) m.step(0.05); };
+const strich = (m, b = m.boards[0]) => m.input(b.a, { n: 1, c: 0, w: 2, d: [100, 100, 900, 900] });
+
+test('Montagsmaler: Begriffe, Bilder und Auswahl passen zusammen', () => {
+  assert.equal(new Set(WORTE).size, WORTE.length); assert.ok(MIT_BILD.length >= 60);
+  for (const w of MIT_BILD) for (const [c, d, ...p] of bild(w)) assert.ok(STIFTE[c] && d >= 1 && d <= 3 && p.length >= 4 && p.length % 2 === 0 && p.every((v) => v >= 0 && v <= 1000), w);
+  for (const w of WORTE) for (let k = 0; k < 5; k++) { const a = auswahl(w, rng(k)); assert.equal(new Set(a).size, 9, w); assert.ok(a.includes(w)); }
+});
+
+test('Montagsmaler: Das Wort sieht nur, wer zeichnet, und das Blatt nur das eigene Team', () => {
+  for (const mode of ['f', 't', 'c']) {
+    const m = maler(4, mode);
+    for (const ph of ['vor', 'mal']) { bis(m, ph); for (const id of ['p0', 'p1', 'p2', 'p3', null]) { const v = m.view(id, true), malt = m.boards.some((b) => b.a === id); assert.equal(v.wort, malt ? m.wort : undefined); assert.equal(v.opt, undefined, 'Auswahl erst mit dem ersten Strich'); } }
+    for (const b of m.boards) strich(m, b);
+    for (const p of m.ps) { const v = m.view(p.id, true); if (mode === 't') assert.deepEqual(v.boards.map((b) => b.team), [p.team]); if (v.role === 'rat') { assert.ok(v.opt.includes(m.wort)); assert.equal(v.wort, undefined); assert.equal(v.ja, -1); } }
+    assert.equal(m.view(null, true).boards.length, mode === 't' ? 2 : 1);
+  }
+});
+
+test('Montagsmaler: Punkte nach Tempo, drei Versuche, jeder zeichnet einmal', () => {
+  const m = maler(4), dran = [];
+  while (!m.done) {
+    bis(m, 'mal'); if (m.done) break;
+    const a = m.boards[0].a, [x, y, z] = m.guessers(m.boards[0]).map((p) => p.id), ok = m.opt.indexOf(m.wort), vor = m.scores(); dran.push(a);
+    m.input(x, { g: ok }); assert.equal(m.got.length, 0, 'vor dem ersten Strich gilt nichts');
+    strich(m); m.input(a, { g: m.opt.indexOf(m.wort) }); assert.equal(m.got.length, 0, 'wer zeichnet, rät nicht');
+    m.input(x, { g: ok }); m.input(x, { g: ok }); m.input(y, { g: ok });
+    const falsch = m.opt.map((_, k) => k).filter((k) => k !== ok);
+    m.input(z, { g: falsch[0] }); m.input(z, { g: ok }); assert.ok(!m.got.includes(z), 'nach einem Fehler kurz gesperrt');
+    for (const k of falsch.slice(1, 3)) { for (let i = 0; i < 32; i++) m.step(0.05); m.input(z, { g: k }); }
+    assert.equal(m.ph, 'zeig', 'alle fertig');
+    const s = m.scores(); assert.deepEqual([x, y, z, a].map((id) => s[id] - vor[id]), [5, 4, 0, 3]);
+    bis(m, 'vor');
+  }
+  assert.deepEqual(dran.sort(), ['p0', 'p1', 'p2', 'p3']);
+});
+
+test('Montagsmaler: Teams um die Wette, gemeinsam gegen die Zeit, anderes Wort nur einmal', () => {
+  const t = maler(4, 't'); bis(t, 'mal'); for (const b of t.boards) strich(t, b);
+  const rot = t.ps.find((p) => p.team === 'rot' && p.id !== t.boards[0].a); t.input(rot.id, { g: t.opt.indexOf(t.wort) });
+  assert.equal(t.ph, 'zeig'); for (const p of t.ps) assert.equal(p.score, p.team === 'rot' ? 1 : 0);
+  let n = 1; while (!t.done) { bis(t, 'vor'); if (!t.done) { n++; bis(t, 'mal'); } } assert.equal(n, RUNDEN);
+  const c = maler(2, 'c'); let k = 0; while (!c.done && k < 4) { bis(c, 'mal'); strich(c); c.input(c.guessers(c.boards[0])[0].id, { g: c.opt.indexOf(c.wort) }); k++; bis(c, 'vor'); }
+  assert.deepEqual(c.scores(), { p0: 4, p1: 4 });
+  const s = maler(3), w = s.wort, a = s.boards[0].a; s.input(a, { s: 1 }); const w2 = s.wort; assert.notEqual(w2, w); s.input(a, { s: 1 }); assert.equal(s.wort, w2);
+  bis(s, 'mal'); for (const d of [[1], [1, NaN], 'x', Array(402).fill(1), [1, null]]) s.input(a, { n: 1, c: 0, w: 1, d }); s.input(a, { n: 1, c: 9, w: 1, d: [1, 1] }); assert.equal(s.boards[0].st.length, 0);
+  strich(s); s.input(a, { k: 'u' }); assert.equal(s.boards[0].st.length, 0); for (let i = 0; i < 3000; i++) s.input(a, { n: 0, c: 0, w: 1, d: [-5, 5000, 3, 3] }); assert.ok(s.boards[0].points <= 5000 && s.boards[0].st.flat().every((v) => v >= 0 && v <= 1000));
+});
+
+test('Montagsmaler: Geht jemand mitten im Bild, malt der Computer weiter, und jede Partie endet', { timeout: 20000 }, async () => {
+  const m = maler(3); while (!MIT_BILD.includes(m.wort)) m.word(false); bis(m, 'mal'); strich(m); const p = m.p(m.boards[0].a); p.bot = true; for (let i = 0; i < 200; i++) m.step(0.05); assert.ok(m.boards[0].auto && m.boards[0].st.length > 0);
+  for (const mode of ['f', 't', 'c']) for (let n = 2; n <= 8; n++) if (playable('montagsmaler', mode, n)) { const q = maler(n, mode, true, n * 7); let i = 0; while (!q.done && i++ < 6000) q.step(0.05); assert.ok(q.done, `${mode} ${n}`); assert.ok(Object.values(q.scores()).every((v) => Number.isInteger(v) && v >= 0)); }
+  assert.ok(!playable('montagsmaler', 'f', 2) && !playable('montagsmaler', 't', 3) && playable('montagsmaler', 'c', 2));
+  const { r, p: ps, log } = quiet('garten', 4, 0.0025); ps[0].bot = false; ps[0].online = true; await r.minigame({ id: 'montagsmaler', mode: 'f' });
+  assert.equal(r.malen, null); assert.ok(ps.reduce((a, q) => a + q.coins, 0) > 120); assert.ok(log.some((x) => x.t === 'mo')); assert.ok(log.filter((x) => x.t === 'm' && x.ph !== 'zeig').every((x) => x.wort === undefined), 'der Fernseher verrät nichts'); r.destroy();
 });
 
 test('Minispiele wiederholen sich erst, wenn alle dran waren', () => {

@@ -73,6 +73,7 @@ export const REACTIONS = ['😂', '😱', '👏', '😭', '😈', '❤️'];
 // kind: 'arena' läuft in Echtzeit auf dem Server, 'solo' läuft auf jedem Handy mit gleichem Startwert.
 // score (nur solo): dir 'desc' = mehr ist besser, 'asc' = weniger ist besser.
 // modes: f jeder gegen jeden · t Team gegen Team · o alle gegen einen · c gemeinsam gegen Karl.
+// kind 'malen' ist der Montagsmaler: Der Server verrät das Wort nur denen, die zeichnen.
 // btn: Beschriftung des Knopfs, unit: Einheit der Echtzeitspiele, min: so viele müssen mindestens mitspielen.
 // bot: schwächstes und bestes Ergebnis der Computergegner, end: wann sie fertig sind ('t' = nach ihrer Zeit).
 export const MINIGAMES = {
@@ -149,11 +150,15 @@ export const MINIGAMES = {
   // Dino-Vulkan
   lava: { name: 'Der Boden ist Lava', kind: 'arena', modes: 'f', dur: 60, world: 'dino', unit: 'leben', btn: 'Hopser', how: 'Jede Platte bröckelt, sobald du draufstehst. Mit dem Knopf hüpfst du über Lücken. Nach einer Weile tauchen Platten wieder auf.', control: 'Ziehen zum Laufen, Knopf zum Hüpfen' },
   eierlauf: { name: 'Eierlauf', kind: 'solo', modes: 'fto', dur: 40, world: 'dino', bot: [50, 185], how: 'Führ den Löffel mit dem Finger den Weg entlang. Ruckelst du zu sehr, rollt das Dino-Ei herunter.', control: 'Ruhig ziehen', score: { dir: 'desc', min: 0, max: 400, unit: 'Meter' } },
+  // überall, mit eigenem Ablauf
+  montagsmaler: { name: 'Montagsmaler', kind: 'malen', modes: 'ftc', min: { f: 3, t: 4 }, dur: 120, unit: 'punkte', goal: 4, what: 'Bilder erraten', how: 'Einer zeichnet, die anderen raten. Wer schnell ist, bekommt mehr Punkte, und wer gut zeichnet, auch. Buchstaben und Zahlen gelten nicht.', control: 'Zeichnen oder auf das richtige Wort tippen' },
   // Karls Riesenküche
   pfannkuchen: { name: 'Pfannkuchen wenden', kind: 'solo', modes: 'fto', dur: 40, world: 'kueche', bot: [55, 165], how: 'Wisch nach oben, sobald der Rand goldbraun ist. Zweimal wenden, dann ist er fertig. Zu früh ist er blass, zu spät verbrannt.', control: 'Nach oben wischen', score: { dir: 'desc', min: 0, max: 320, unit: 'Punkte' } },
   burger: { name: 'Burger bauen', kind: 'solo', modes: 'fto', dur: 50, world: 'kueche', bot: [8, 32], how: 'Merk dir die Bestellung und stapel sie von unten nach oben. Jede richtige Bestellung wird länger.', control: 'Tippen', score: { dir: 'desc', min: 0, max: 140, unit: 'Zutaten' } },
 };
 
+/** Stifte beim Montagsmaler. Die Nummer 8 ist der Radierer. */
+export const STIFTE = [['Schwarz', '#1e1147'], ['Rot', '#ef3340'], ['Orange', '#ff7a1a'], ['Gelb', '#ffc21a'], ['Grün', '#1fa84a'], ['Blau', '#2b6bf3'], ['Braun', '#8a4a2a'], ['Rosa', '#f58ab0'], ['Radierer', '#ffffff']];
 /** Plattenfarben im Farbenspiel. */
 export const FARBEN = [['Rot', '#ef3340'], ['Blau', '#2b6bf3'], ['Gelb', '#ffc21a'], ['Grün', '#1fa84a'], ['Lila', '#9333ea']];
 /** Taschenlampe in „Licht aus“: Reichweite und halber Öffnungswinkel. */
@@ -165,7 +170,7 @@ export const gamesForWorld = (worldId) => Object.keys(MINIGAMES).filter((id) => 
 const summed = (g) => g.modes.includes('t') && (g.kind === 'solo' ? g.score.dir === 'desc' : !!g.each);
 export function playable(id, mode, n) {
   const g = MINIGAMES[id];
-  if (n < (g.min ?? 2)) return false;
+  if (n < ((typeof g.min === 'object' ? g.min[mode] : g.min) ?? 2)) return false;
   return mode === 'c' ? g.modes.includes('c') || summed(g) : mode === 'o' ? n > 2 && g.modes.includes('o') : g.modes.includes(mode);
 }
 /** Gemeinsames Ziel: bei Punktespielen etwa das, was n ordentliche Spieler zusammen schaffen. */

@@ -4,7 +4,7 @@ Ein Party-Brettspiel für den Browser. Jeder spielt auf dem eigenen Handy, ohne 
 
 - 2 bis 8 Mitspieler, freie Plätze übernimmt auf Wunsch der Computer
 - 9 Welten mit eigenem Spielbrett, eigenen Ereignissen und eigenem Verkaufsstand
-- 61 Minispiele: jeder gegen jeden, Team gegen Team, alle gegen einen oder gemeinsam gegen Karl
+- 62 Minispiele: jeder gegen jeden, Team gegen Team, alle gegen einen oder gemeinsam gegen Karl
 - 12 Items, elf Feldtypen und Computergegner in vier Stärken
 - Drei Spielarten: Brettspiel, Teams und freie Minispiele zum Üben
 - Spielstand, Statistik und Erfolge auf dem eigenen Gerät
@@ -167,7 +167,7 @@ Jeder trägt höchstens drei Items.
 | Dino-Vulkan | Der Vulkan bricht aus und sperrt Felder mit Lava, der Flugsaurier trägt dich fort | Der Boden ist Lava, Eierlauf |
 | Karls Riesenküche | Der Toaster schleudert dich über das Brett: goldbraun näher zu Karl, verbrannt irgendwohin | Pfannkuchen wenden, Burger bauen |
 
-Überall dabei: Talerregen, Heiße Kartoffel, Fahndung, Punktlandung, „Wer ist das?“ mit euren eigenen Fotos, Reaktionstest, Hindernisrennen, Gedächtnisspiel, Seilziehen, Farbenspiel, Balance-Spiel, Ballonplatzen, Plattform-Springen, Rhythmusspiel, Eisschollen-Springen, Die Schatztruhe, Das dicke Ei, Einer hält die Tür, Der Lotse und Schloss verteidigen.
+Überall dabei: Montagsmaler, Talerregen, Heiße Kartoffel, Fahndung, Punktlandung, „Wer ist das?“ mit euren eigenen Fotos, Reaktionstest, Hindernisrennen, Gedächtnisspiel, Seilziehen, Farbenspiel, Balance-Spiel, Ballonplatzen, Plattform-Springen, Rhythmusspiel, Eisschollen-Springen, Die Schatztruhe, Das dicke Ei, Einer hält die Tür, Der Lotse und Schloss verteidigen.
 
 ## Datenschutz
 
@@ -189,7 +189,7 @@ Ein bestimmtes Minispiel nach jeder Runde: `KARL_MINIGAME=slalom npm run dev`
 
 ```
 server/   HTTP und WebSocket (index.js), Räume und Minispiel-Ablauf (room.js), Brettspiel (board.js), Computergegner (bots.js),
-          Echtzeit-Minispiele (arena.js, modes.js), Spielstand (save.js), Impressum und Datenschutz (legal.js)
+          Echtzeit-Minispiele (arena.js, modes.js), Montagsmaler (malen.js, Begriffe und Bilder in worte.js), Spielstand (save.js), Impressum und Datenschutz (legal.js)
 shared/   Welten (worlds.js) und Spielregeln (rules.js), von Server und Browser genutzt
 public/   Oberfläche: 3D-Brett (board3d.js), Arena (arena3d.js), Shader (shaders.js), Solo-Minispiele (games.js, spiele-*.js)
           models/ enthält die fertigen 3D-Modelle und Materialien
@@ -198,6 +198,7 @@ test/     Automatische Tests
 ```
 
 - **Neue Welt:** Eintrag in `shared/worlds.js` (samt Umgebung `sea`: `water`, `fields`, `clouds` oder `table`), Modelle in `tools/blender/modelle.py`, ihre Plätze in `public/js/props.js`, Ereignis in `event()` in `server/board.js`, Musik in `public/js/sound.js`.
+- **Neuer Begriff für den Montagsmaler:** Wort in `GRUPPEN` in `server/worte.js` ergänzen. Mit einem Bild in `BILD` können ihn auch Computergegner zeichnen.
 - **Neues Solo-Minispiel:** Eintrag in `MINIGAMES` in `shared/rules.js`, Spiel in einer der Dateien `public/js/spiele-*.js` und in `games-neu.js` angemeldet, Bild in `public/js/art-neu.js`, Computergegner in `botSolo()` in `server/room.js`.
 
 ### Modelle und Materialien ändern

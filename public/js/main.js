@@ -10,6 +10,7 @@ import { Stage, calm } from './stage.js';
 import { Board3D } from './board3d.js';
 import { Arena3D, Podium3D } from './arena3d.js';
 import { GAMES } from './games.js';
+import { montagsmaler } from './montagsmaler.js';
 import { showCard, slot, minispielWalze, karte, luckyWheel, kroenung, duell, teamFarbe } from './show.js';
 import { regler, einstellungen, hilfe, rekorde, auswahl, gespeichert } from './menus.js';
 import { onErfolg, zaehle, hoechst, minispiel, partie } from './erfolge.js';
@@ -62,6 +63,7 @@ function onMessage(m) {
   if (m.t === 'state') { S = m.s; render(); }
   else if (m.t === 'ev') onEvent(m);
   else if (m.t === 'a') { if (game?.key === m.key && game.view) game.view.onData(m); }
+  else if (m.t === 'm' || m.t === 'mo') { if (game?.key === m.key) game.malen?.on(m); }
   else if (m.t === 'live') { if (S?.mg?.key === m.key) { S.mg.live = m.live; game?.live?.(m.live); } }
   else if (m.t === 'save') store.set('partie', { code: S?.code ?? wantCode, data: m.data, seat: m.seat });
   else if (m.t === 'peek') { busy = false; seats = m.seats?.length ? m.seats : null; if (!seats) joinError = 'In dieser gespeicherten Partie sind alle Plätze vergeben.'; if (!S) render(); }
@@ -116,7 +118,7 @@ function render() {
   const w = worldById(S?.world ?? homeWorld);
   for (const [k, v] of Object.entries(w.ui)) document.body.style.setProperty(`--w-${k}`, v);
   if (ph !== 'mgPlay') endGame();
-  hud.hidden = !['board', 'mgPlay'].includes(ph) || (ph === 'mgPlay' && MINIGAMES[S.mg.id].kind === 'solo');
+  hud.hidden = !['board', 'mgPlay'].includes(ph) || (ph === 'mgPlay' && MINIGAMES[S.mg.id].kind !== 'arena');
   if (ph !== 'board') refreshOverview?.(true); else refreshOverview?.();
   dock.hidden = ph !== 'board';
   if (ph !== 'board') { sayEl.className = ''; }
@@ -441,7 +443,7 @@ function mgPlay() {
   const id = S.mg.id, g = MINIGAMES[id], startAt = Date.now() + (S.mg.startIn ?? 0), endAt = startAt + g.dur * 1000;
   pop.replaceChildren(); game = { key: S.mg.key, id, kind: g.kind, timers: [] };
   const cur = game, at = (t, f) => { const d = t - Date.now(); if (d > -300) cur.timers.push(setTimeout(f, Math.max(0, d))); };
-  if (g.kind === 'arena') startArena(cur, id); else startSolo(cur, id, g, startAt, endAt);
+  if (g.kind === 'arena') startArena(cur, id); else if (g.kind === 'malen') { stage.paused = true; cur.malen = montagsmaler({ S, me, P, g, net, sfx, face, img: (p) => avatar(p, S.code).canvas }); region(screen, ['malen', cur.key], () => [cur.malen.el]); net.send({ t: 'full' }); } else startSolo(cur, id, g, startAt, endAt);
   if (startAt - Date.now() > 300) {
     const c = h('div.count'); pop.append(c); cur.count = c;
     [3, 2, 1].forEach((n) => at(startAt - n * 1000, () => { c.replaceChildren(h('b', null, String(n))); sfx('count'); }));
@@ -449,13 +451,14 @@ function mgPlay() {
   }
   let last = null;
   cur.tick = setInterval(() => {
+    if (cur.malen) return cur.malen.tick(Date.now() < startAt);
     const s = Math.max(0, Math.ceil((endAt - Math.max(startAt, Date.now())) / 1000)), el = $('.time', g.kind === 'arena' ? hud : screen);
     if (el && s !== last) { el.textContent = s; el.classList.toggle('low', s <= 5); if (s <= 5 && s > 0 && Date.now() > startAt) sfx('tick'); last = s; }
   }, 100);
 }
 function endGame() {
   if (!game) return;
-  clearInterval(game.tick); game.timers.forEach(clearTimeout); game.count?.remove(); game.solo?.destroy(); game.off?.();
+  clearInterval(game.tick); game.timers.forEach(clearTimeout); game.count?.remove(); game.solo?.destroy(); game.malen?.destroy(); game.off?.();
   if (game.view && stage.view === game.view) stage.show(null);
   game = null; stage.paused = false;
 }

@@ -3,6 +3,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { WORLDS, buildBoard } from '../shared/worlds.js';
 import { RULES, PLAY, LEVELS, COLORS, ITEMS, MINIGAMES, REACTIONS, playable, gamesForWorld, rankScores, teamScores, togetherGoal, formatScore, rng } from '../shared/rules.js';
 import { Arena } from './arena.js';
+import { Malen } from './malen.js';
 import { boardFlow } from './board.js';
 import { STATS, pack, unpack } from './save.js';
 
@@ -28,6 +29,7 @@ export class Room {
     this.phase = 'lobby';
     this.timers = new Set();
     this.lastSeen = Date.now();
+    this.gemalt = new Set(); // Wörter, die beim Montagsmaler schon dran waren
     this.played = {}; // wie oft welches Minispiel schon dran war
     this.saved = null; // geladener Spielstand, solange die Lobby offen ist
     this.resetGame();
@@ -77,6 +79,7 @@ export class Room {
     clearInterval(this.loop);
     this.loop = null;
     this.arena = null;
+    this.malen = null;
     this.prompt = null;
     this.nap = null;
   }
@@ -257,7 +260,11 @@ export class Room {
       case 'in':
         if (this.arena && me && this.mg.pids.includes(me.id)) this.arena.input(me.id, +m.x, +m.z, !!m.a);
         return;
+      case 'mal':
+        if (this.malen && me && m.key === this.mg.key && this.mg.pids.includes(me.id)) this.malen.input(me.id, m);
+        return;
       case 'full':
+        if (this.malen) this.send(conn, { t: 'm', key: this.mg.key, ...this.malen.view(conn.pid, true) });
         if (this.arena) this.send(conn, { t: 'a', key: this.mg.key, full: true, ...this.arena.snapshot(true) });
         return;
       case 'sc':
@@ -476,7 +483,7 @@ export class Room {
     });
     this.phase = 'mgPlay';
     mg.startAt = Date.now() + 3600 * this.speed;
-    const scores = g.kind === 'arena' ? await this.playArena(id) : await this.playSolo(id, g);
+    const scores = g.kind === 'arena' ? await this.playArena(id) : g.kind === 'malen' ? await this.playMalen() : await this.playSolo(id, g);
     this.award(mg, scores);
     this.phase = 'mgResult';
     if (stake !== 'brett' && stake !== 'duell') return;
@@ -544,6 +551,37 @@ export class Room {
             this.ev('mgend');
             this.later(1600, () => { this.arena = null; resolve(a.scores()); });
           }
+        }, Math.max(4, 50 * this.speed));
+      });
+    });
+  }
+
+  playMalen() {
+    return new Promise((resolve) => {
+      const mg = this.mg, m = new Malen(mg.pids.map((pid) => ({ id: pid, bot: this.player(pid).bot, team: mg.teams[pid] })), randomInt(2 ** 31), { mode: mg.mode, level: this.level, used: this.gemalt });
+      this.malen = m;
+      // Jedes Handy bekommt nur, was es sehen darf. Auch mg.seed taugt hier nicht, den kennen alle.
+      const out = () => {
+        const ops = m.ops.splice(0);
+        if (ops.length) for (const c of this.conns) { const mine = ops.filter((o) => { const b = m.boards[o.b]; return m.sees(c.pid, b) && (b.auto || b.a !== c.pid); }); if (mine.length) this.send(c, { t: 'mo', key: mg.key, i: m.i, ops: mine }); }
+        if (m.changed) { m.changed = false; for (const c of this.conns) this.send(c, { t: 'm', key: mg.key, ...m.view(c.pid) }); }
+      };
+      this.sync(); out();
+      this.later(3600, () => {
+        const dt = 1 / 20;
+        let last = performance.now(), acc = 0;
+        this.loop = setInterval(() => {
+          const now = performance.now();
+          acc += Math.min(0.25, (now - last) / 1000 / this.speed);
+          last = now;
+          while (acc >= dt && !m.done) {
+            for (const q of m.ps) { const pl = this.player(q.id); if (pl) q.bot = pl.bot || !pl.online; }
+            m.step(dt); acc -= dt;
+          }
+          if (!m.done) return out();
+          clearInterval(this.loop); this.loop = null;
+          this.ev('mgend');
+          this.later(1200, () => { this.malen = null; resolve(m.scores()); });
         }, Math.max(4, 50 * this.speed));
       });
     });
