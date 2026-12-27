@@ -154,12 +154,20 @@ export function createApp({ speed = 1, operator } = {}) {
         if (m.t === 'create') {
           if (rooms.size >= MAX_ROOMS) return err('Gerade sind alle Räume belegt. Versuch es später noch einmal.');
           const room = new Room(newCode(), { speed });
+          let p;
+          if (m.save) { // gespeicherte Partie fortsetzen
+            if (!room.load(m.save)) return err('Dieser Spielstand lässt sich nicht mehr lesen.', 'badsave');
+            p = room.claim(room.players[m.seat]?.id, m.name) ?? room.claim(room.seats[0].id, '');
+          } else p = room.addPlayer({ name: m.name, color: m.color }).player;
           rooms.set(room.code, room);
-          return room.attach(conn, room.addPlayer({ name: m.name, color: m.color }).player.id);
+          if (m.training === true && !m.save) { room.play = 'frei'; for (let i = 0; i < 3; i++) room.addPlayer({ bot: true }); }
+          room.attach(conn, p.id);
+          if (m.training === true && !m.save) room.start();
+          return;
         }
         const room = rooms.get(String(m.code || '').toUpperCase());
         if (!room) return err('Diesen Raum gibt es nicht. Stimmt der Code?', 'noroom');
-        if (m.t === 'peek') return conn.send(JSON.stringify({ t: 'peek', code: room.code, phase: room.phase, colors: room.players.map((p) => p.color) }));
+        if (m.t === 'peek') return conn.send(JSON.stringify({ t: 'peek', code: room.code, phase: room.phase, colors: room.players.map((p) => p.color), seats: room.saved && room.phase === 'lobby' ? room.seats : undefined }));
         if (m.t === 'watch') return room.attach(conn, null);
         if (m.t === 'resume') {
           const p = room.players.find((q) => !q.bot && q.token === m.token);
@@ -167,6 +175,10 @@ export function createApp({ speed = 1, operator } = {}) {
         }
         if (m.t === 'join') {
           if (room.phase !== 'lobby') return err('Hier wird schon gespielt. Du kannst zuschauen und bei der nächsten Partie einsteigen.', 'running');
+          if (room.saved) {
+            const p = room.claim(m.seat, m.name);
+            return p ? room.attach(conn, p.id) : err('Das ist eine gespeicherte Partie. Such dir deinen Platz aus.', 'seat');
+          }
           const r = room.addPlayer({ name: m.name, color: m.color });
           return r.error ? err(r.error, 'full') : room.attach(conn, r.player.id);
         }

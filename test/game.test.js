@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WebSocket } from 'ws';
 import { WORLDS, buildBoard, distance } from '../shared/worlds.js';
-import { MINIGAMES, rankScores, gamesForWorld, COLORS } from '../shared/rules.js';
+import { MINIGAMES, ITEMS, FIELDS, RULES, rankScores, gamesForWorld, playable, modeFor, teamScores, COLORS } from '../shared/rules.js';
 import { Arena, HW, HH } from '../server/arena.js';
 import { Room } from '../server/room.js';
 import { createApp } from '../server/index.js';
@@ -19,6 +19,8 @@ test('jede Welt ist ein zusammenhängender Rundweg mit Abzweigung', () => {
     }
     assert.equal(b.nodes.filter((n) => n.next.length === 2).length, w.branches.length);
     assert.ok(gamesForWorld(w.id).length >= 6);
+    const types = new Set(b.nodes.map((n) => n.type));
+    for (const t of Object.keys(FIELDS)) assert.ok(types.has(t), `${w.id} hat ein Feld ${t}`);
   }
 });
 
@@ -29,8 +31,9 @@ test('Rangliste: Gleichstand teilt den Platz, fehlende Punkte sind letzter', () 
 
 for (const id of Object.keys(MINIGAMES).filter((k) => MINIGAMES[k].kind === 'arena')) {
   test(`Arena ${id} endet für 2 bis 8 Computergegner`, () => {
-    for (let n = 2; n <= 8; n++) {
-      const a = new Arena(id, Array.from({ length: n }, (_, i) => ({ id: `p${i}`, bot: true })), n * 77);
+    for (const play of ['f', 't', 'o', 'c']) for (let n = 2; n <= 8; n++) {
+      if (!playable(id, play, n)) continue;
+      const a = new Arena(id, Array.from({ length: n }, (_, i) => ({ id: `p${i}`, bot: true, team: play === 'o' ? (i ? 'blau' : 'rot') : i % 2 ? 'blau' : 'rot' })), n * 77, { play, level: n % 4 });
       let steps = 0;
       while (!a.done && steps++ < 30 * 200) {
         a.step(1 / 30);
@@ -223,7 +226,7 @@ test('wer mitten im Minispiel geht, hält die anderen nicht auf', { timeout: 100
   r.attach(ca, a.id); r.attach(cb, b.id);
   r.order = [a.id, b.id];
   const until = async (f) => { while (!f()) await new Promise((x) => setTimeout(x, 5)); };
-  const over = r.minigame('krabben'), t0 = Date.now();
+  const over = r.minigame({ id: 'krabben' }), t0 = Date.now();
   r.handle(ca, { t: 'ready' });
   r.detach(cb);
   await until(() => r.phase === 'mgPlay');
@@ -258,4 +261,157 @@ test('wer die Partie verlässt, nimmt sein Foto mit', () => {
   room.removePlayer(a.id);
   assert.equal(room.avatars.has(a.id), false); assert.equal(room.player(a.id).av, 0); assert.ok(room.avatars.has(b.id));
   room.destroy();
+});
+
+// ---------- Party-Update ----------
+const quiet = (world = 'garten', n = 4, speed = 0.0005) => {
+  const r = new Room('PROB', { speed }), log = [];
+  r.world = world; r.board = buildBoard(world); r.level = 3;
+  for (let i = 0; i < n; i++) r.addPlayer({ bot: true });
+  r.order = r.players.map((p) => p.id); r.players.forEach((p) => { p.coins = 30; });
+  r.placeCrown(); r.stock(); r.phase = 'board';
+  r.attach({ send: (x) => log.push(JSON.parse(x)), close() {} }, null);
+  return { r, log, p: r.players };
+};
+
+test('mindestens 30 Minispiele, jedes mit Anleitung, Steuerung und Spielart', () => {
+  assert.ok(Object.keys(MINIGAMES).length >= 30);
+  for (const [id, g] of Object.entries(MINIGAMES)) {
+    assert.ok(g.how && g.control && g.dur && /^[ftoc]+$/.test(g.modes), id);
+    if (g.kind === 'solo') assert.ok(g.score && g.bot?.length === 2, `${id}: Wertung und Computerwerte`);
+  }
+  for (const w of WORLDS) for (const [m, n] of [['f', 2], ['f', 4], ['t', 4], ['o', 4], ['c', 2]]) assert.ok(gamesForWorld(w.id).filter((id) => playable(id, m, n)).length >= 4, `${w.id} ${m}`);
+});
+
+test('Teamfarben bestimmen die Spielart', () => {
+  const T = (s) => modeFor(Object.fromEntries([...s].map((c, i) => [i, c === 'r' ? 'rot' : 'blau'])));
+  assert.equal(T('bbbb'), 'f'); assert.equal(T('rrrr'), 'f'); assert.equal(T('bbbr'), 'o'); assert.equal(T('rrrb'), 'o'); assert.equal(T('rrbb'), 't'); assert.equal(T('rb'), 'f'); assert.equal(T('rrbbbb'), 't');
+  assert.deepEqual(teamScores('ballon', { a: 10, b: 20, c: 40 }, { a: 'rot', b: 'rot', c: 'blau' }), { rot: 15, blau: 40 });
+});
+
+test('Taler nach Platz: 10, 5, 2, 0. Im Team 10 für jeden Sieger. Nie doppelt.', () => {
+  const { r, p } = quiet(), [a, b, c, d] = p.map((q) => q.id), get = () => p.map((q) => q.coins - 30), reset = () => p.forEach((q) => { q.coins = 30; q.stats.won = 0; });
+  const mg = (o) => ({ id: 'ballon', mode: 'f', teams: {}, stake: 'brett', ...o }), sc = { [a]: 9, [b]: 40, [c]: 20, [d]: 1 };
+  const one = mg(); r.award(one, sc); assert.deepEqual(get(), [2, 10, 5, 0]); r.award(one, sc); assert.deepEqual(get(), [2, 10, 5, 0], 'zweites Mal zählt nicht');
+  reset(); r.award(mg(), { ...sc, [c]: 40 }); assert.deepEqual(get(), [2, 10, 10, 0], 'Gleichstand teilt den Platz');
+  reset(); r.award(mg({ mode: 't', teams: { [a]: 'rot', [b]: 'rot', [c]: 'blau', [d]: 'blau' } }), sc); assert.deepEqual(get(), [10, 10, 0, 0]);
+  reset(); r.award(mg({ mode: 'o', teams: { [a]: 'blau', [b]: 'rot', [c]: 'blau', [d]: 'blau' } }), sc); assert.deepEqual(get(), [0, 10, 0, 0]);
+  reset(); r.award(mg({ mode: 'c', goal: 70 }), sc); assert.deepEqual(get(), [10, 10, 10, 10]); assert.deepEqual(p.map((q) => q.stats.won), [1, 1, 1, 1]);
+  reset(); r.award(mg({ mode: 'c', goal: 71 }), sc); assert.deepEqual(get(), [0, 0, 0, 0]);
+  reset(); p[0].coins = 3; r.award(mg({ stake: 'duell' }), { [a]: 1, [b]: 2 }); assert.deepEqual([p[0].coins, p[1].coins], [0, 33]);
+  reset(); r.award(mg({ stake: 'frei' }), sc); assert.deepEqual(get(), [0, 0, 0, 0]);
+  r.destroy();
+});
+
+test('jedes Item tut, was draufsteht', async () => {
+  const { r, log, p } = quiet(), [a, b] = p, dice = () => log.filter((m) => m.e === 'dice').at(-1);
+  const turn = async (item, answers = {}) => {
+    p.forEach((q) => { q.items = []; q.coins = 0; q.pos = 0; q.cursed = false; }); a.items = [item]; b.coins = 12; log.length = 0;
+    const ask = r.ask; r.ask = async (q, kind, data) => (kind === 'roll' ? (data.items.length && !data.done ? 0 : 'roll') : answers[kind] ?? (kind === 'path' ? data.options[0].to : kind === 'shop' ? -1 : kind === 'target' ? b.id : 0));
+    const walk = r.walk, land = r.land; r.walk = async (q, n) => { r.walked = n; }; r.land = async () => {};
+    await r.takeTurn(a); Object.assign(r, { ask, walk, land });
+  };
+  await turn('pilz'); assert.equal(dice().bonus, 3); assert.equal(r.walked, dice().values[0] + 3);
+  await turn('goldpilz'); assert.equal(r.walked, dice().values[0] + 5);
+  await turn('doppel'); assert.equal(dice().values.length, 2); assert.equal(r.walked, dice().values[0] + dice().values[1]);
+  await turn('dreifach'); assert.equal(dice().values.length, 3);
+  await turn('wunsch', { number: 7 }); assert.deepEqual(dice().values, [7]);
+  await turn('magnet'); assert.equal(a.coins, 5); assert.equal(b.coins, 7);
+  await turn('klau'); assert.equal(a.coins, 8); assert.equal(b.coins, 4);
+  await turn('fluch'); assert.ok(b.cursed);
+  await turn('express'); assert.equal(distance(r.board, a.pos, r.crown), 1);
+  // Verfluchte würfeln 1 bis 3, einmal
+  for (let i = 0; i < 20; i++) { b.cursed = true; b.items = []; log.length = 0; const w = r.walk, l = r.land; r.walk = r.land = async () => {}; await r.takeTurn(b); Object.assign(r, { walk: w, land: l }); assert.ok(dice().values[0] <= 3); assert.equal(b.cursed, false); }
+  // Schild wehrt einmal ab
+  a.items = ['magnet']; a.coins = 0; b.items = ['schild']; b.coins = 9; r.ask = async () => b.id;
+  await r.useItem(a, 'magnet', 10); assert.equal(b.coins, 9); assert.deepEqual(b.items, []);
+  a.pos = 3; b.pos = 9; a.items = ['tausch']; await r.useItem(a, 'tausch', 10); assert.deepEqual([a.pos, b.pos], [9, 3]);
+  assert.equal(r.validAnswer({ kind: 'roll', data: { items: ['schild'] } }, 0), false, 'das Schild wirkt von selbst');
+  delete r.ask; r.destroy();
+});
+
+test('volle Tasche: Wer ein viertes Item bekommt, gibt eins ab', async () => {
+  const { r, p } = quiet(); p[0].items = ['pilz', 'express', 'schild'];
+  r.ask = async (q, kind, data) => { assert.equal(kind, 'drop'); assert.equal(data.items.length, 4); return 0; };
+  await r.giveItem(p[0], 'doppel'); assert.deepEqual(p[0].items, ['express', 'schild', 'doppel']); r.destroy();
+});
+
+test('Verkaufsstand: Preis stimmt, jede Ware nur einmal, nie über drei Items', async () => {
+  const { r, p } = quiet(), s = r.stands[0], q = p[0]; q.pos = s.node; q.coins = 100; q.items = [];
+  for (const st of r.stands) for (const o of st.offers) { assert.ok(ITEMS[o.item].price > 0); assert.equal(o.price, o.off ? Math.ceil(ITEMS[o.item].price / 2) : ITEMS[o.item].price); }
+  let i = 0; r.ask = async () => i++; await r.atShop(q, true);
+  assert.equal(q.items.length, 3); assert.equal(q.coins, 100 - s.offers.reduce((n, o) => n + o.price, 0)); assert.ok(s.offers.every((o) => o.sold));
+  const check = (v) => r.validAnswer({ kind: 'shop', pid: q.id, data: { offers: s.offers } }, v); assert.equal(check(0), false); assert.equal(check(-1), true); assert.equal(check('x'), false);
+  r.destroy();
+});
+
+test('jedes Feld läuft durch und verteilt eine Teamfarbe', { timeout: 30000 }, async () => {
+  for (const w of WORLDS) {
+    const { r, p } = quiet(w.id); r.minigame = async (o) => { assert.equal(o.pids.length, 2); assert.equal(o.stake, 'duell'); };
+    for (const n of r.board.nodes) for (let k = 0; k < 2; k++) { const q = p[(n.id + k) % 4]; q.pos = n.id; q.team = null; await r.land(q); assert.ok(['rot', 'blau'].includes(q.team)); for (const o of p) assert.ok(o.coins >= 0 && o.items.length <= 3 && r.board.nodes[o.pos], `${w.id} ${n.type}`); }
+    r.destroy();
+  }
+});
+
+test('Krone: 20 Taler, halber Preis mit Glück, danach steht sie woanders', async () => {
+  const { r, p } = quiet(), q = p[0]; let old = r.crown; q.pos = old; q.coins = 25; await r.atCrown(q);
+  assert.equal(q.crowns, 1); assert.equal(q.coins, 5); assert.notEqual(r.crown, old);
+  old = r.crown; q.pos = old; await r.atCrown(q); assert.equal(q.crowns, 1, 'ohne Geld keine Krone'); assert.equal(r.crown, old);
+  q.half = true; q.coins = 10; await r.atCrown(q); assert.equal(q.crowns, 2); assert.equal(q.coins, 0); assert.equal(q.half, false); r.destroy();
+});
+
+test('Dino-Vulkan: Der Ausbruch sperrt Felder für genau eine Runde', async () => {
+  const { r, p } = quiet('dino'); r.round = 3; p.forEach((q, i) => { q.pos = 4 + i * 3; }); await r.volcano();
+  assert.ok(r.hot.length >= 5); assert.ok(!r.hot.includes(r.crown) && !r.hot.includes(0)); for (const q of p) assert.ok(!r.hot.includes(q.pos));
+  for (let k = 0; k < 60; k++) { const q = p[k % 4]; q.coins = 0; await r.walk(q, 3); assert.ok(!r.hot.includes(q.pos), 'niemand bleibt in der Lava stehen'); }
+  r.round = 4; await r.volcano(); assert.deepEqual(r.hot, []); r.destroy();
+});
+
+test('Minispiele wiederholen sich erst, wenn alle dran waren', () => {
+  const { r } = quiet(), seen = [], n = gamesForWorld('garten').filter((id) => playable(id, 'f', 4)).length;
+  for (let i = 0; i < n; i++) { const { id } = r.pickGame('f', 4); seen.push(id); r.played[id] = (r.played[id] ?? 0) + 1; r.lastGame = id; }
+  assert.equal(new Set(seen).size, n); r.destroy();
+});
+
+test('Spielstand: speichern, auf neuem Server laden, Platz wiederfinden, weiterspielen', { timeout: 20000 }, async () => {
+  const { r } = quiet('burg', 2); const h = r.addPlayer({ name: 'Mia' }).player, k = r.addPlayer({ name: 'Tom' }).player; r.order.push(h.id, k.id); r.round = 5; r.sid = 'abcdefabcdef';
+  Object.assign(h, { coins: 17, crowns: 2, pos: 9, items: ['pilz', 'schild'] }); let got; r.attach({ send: (x) => { const m = JSON.parse(x); if (m.t === 'save') got = m; }, close() {} }, h.id); r.save();
+  assert.equal(got.seat, 2); assert.ok(!JSON.stringify(got).includes(h.token)); assert.ok(JSON.stringify(got).length < 6000);
+  const q = new Room('NEUU', { speed: 0.0005 }); assert.ok(q.load(got.data)); assert.equal(q.seats.length, 2);
+  assert.ok(q.addPlayer({ name: 'Neu' }).error); const me = q.claim(q.players[got.seat].id, 'Mia'); assert.equal(me.name, 'Mia'); assert.equal(q.claim(null, 'mia'), null, 'Platz ist vergeben');
+  q.start(); assert.equal(q.round, 5); assert.deepEqual([me.coins, me.crowns, me.pos, me.items], [17, 2, 9, ['pilz', 'schild']]); assert.equal(q.player(q.order[3]).bot, true, 'freier Platz wird Computer');
+  while (q.phase !== 'final') { await new Promise((f) => setTimeout(f, 10)); assert.notEqual(q.phase, 'lobby'); }
+  for (const bad of [null, 5, {}, { v: 1 }, { ...got.data, world: 'x' }, { ...got.data, players: [] }, { ...got.data, players: [...got.data.players, got.data.players[0]] }]) assert.equal(new Room('X').load(bad), false);
+  const e = new Room('Y'); assert.ok(e.load({ ...got.data, round: 99, crown: 0, order: 'x', players: got.data.players.map((x) => ({ ...x, coins: 1e9, pos: 1e9, items: ['__proto__', 'pilz', 'pilz', 'pilz', 'pilz'], stats: null })) }));
+  assert.ok(e.players.every((x) => x.coins === 999 && x.items.length === 3 && e.state()));
+  for (const x of [r, q, e]) x.destroy();
+});
+
+test('Teams-Modus und freier Modus', { timeout: 30000 }, async () => {
+  for (const teams of ['rb', 'rrbb', 'rbbb', 'bbb']) {
+    const r = new Room('TEAM', { speed: 0.001 }); r.play = 'freunde'; r.rounds = 4; for (const c of teams) r.addPlayer({ bot: true }).player.team = c === 'r' ? 'rot' : 'blau';
+    r.start(); while (r.phase !== 'final') { await new Promise((f) => setTimeout(f, 10)); assert.notEqual(r.phase, 'lobby'); }
+    const T = Object.values(r.tally).reduce((a, b) => a + b, 0); assert.ok(T >= 4); assert.equal(r.final.length, teams.length); r.destroy();
+  }
+  const r = new Room('FREI', { speed: 0.001 }), c = { send() {}, close() {} }; r.play = 'frei'; const me = r.addPlayer({ name: 'Ich' }).player; for (let i = 0; i < 3; i++) r.addPlayer({ bot: true }); r.attach(c, me.id); r.start();
+  assert.equal(r.phase, 'menu');
+  for (const [id, mode] of [['ballon', 'f'], ['seilziehen', 't'], ['truhe', 'c'], [null, 'o']]) {
+    r.handle(c, { t: 'play', id, mode }); assert.equal(r.phase, 'mgIntro', id); if (id) assert.equal(r.mg.id, id);
+    while (r.phase !== 'menu') { await new Promise((f) => setTimeout(f, 5)); if (r.phase === 'mgIntro') r.handle(c, { t: 'ready' }); assert.notEqual(r.phase, 'lobby'); }
+  }
+  for (const bad of ['quatsch', '__proto__', 7, undefined]) { r.handle(c, { t: 'play', id: bad, mode: 'f' }); assert.equal(r.phase, 'menu'); }
+  r.handle(c, { t: 'play', id: 'seilziehen', mode: 'f' }); assert.equal(r.phase, 'menu', 'Seilziehen geht nur im Team'); r.destroy();
+});
+
+test('Überspringen beendet nur die laufende Pause', async () => {
+  const { r } = quiet('garten', 2, 1); let done = false; const s = r.sleep(60000).then(() => { done = true; }); r.skip(); await s; assert.ok(done); r.skip(); r.destroy();
+});
+
+test('stärkere Computergegner gewinnen öfter, ohne besser zu würfeln', { timeout: 60000 }, () => {
+  const wins = [0, 0];
+  for (let s = 0; s < 40; s++) for (const id of ['karotten', 'kaninchen', 'goldmuenzen']) {
+    const a = new Arena(id, [{ id: 'l', bot: true }, { id: 'm', bot: true }], s + 1); a.ps[0].ai.skill = 0.45; a.ps[1].ai.skill = 0.96;
+    while (!a.done) a.step(1 / 30); const o = a.scores(); if (o.l !== o.m) wins[o.m > o.l ? 1 : 0]++;
+  }
+  assert.ok(wins[1] > wins[0] * 1.6, `Meister ${wins[1]} : Leicht ${wins[0]}`);
 });

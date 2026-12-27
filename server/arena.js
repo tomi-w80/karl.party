@@ -1,5 +1,6 @@
 // Echtzeit-Minispiele. Der Server simuliert, die Handys schicken nur Richtung + Knopf.
 import { MINIGAMES, BEAM, rng } from '../shared/rules.js';
+import { MODES } from './modes.js';
 
 export const HW = 5;    // halbe Breite des Spielfelds
 export const HH = 7.6;  // halbe Höhe
@@ -10,9 +11,17 @@ const r2 = (v) => Math.round(v * 100) / 100;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Arena {
-  /** @param players [{id, bot}] */
-  constructor(mode, players, seed = 1) {
+  /**
+   * @param players [{id, bot, team}]
+   * @param opts.play f jeder gegen jeden · t Team gegen Team · o alle gegen einen · c gemeinsam
+   * @param opts.level Stärke der Computergegner 0 bis 3
+   */
+  constructor(mode, players, seed = 1, { play, level = 1 } = {}) {
     this.mode = mode;
+    this.def = MODES[mode];
+    this.play = play ?? MINIGAMES[mode].modes[0];
+    this.goal = MINIGAMES[mode].goal;
+    this.walls = []; this.rocks = [];
     this.rand = rng(seed);
     this.t = 0;
     this.dur = MINIGAMES[mode].dur;
@@ -23,14 +32,17 @@ export class Arena {
     this.ps = players.map((p, i) => {
       const a = (i / n) * Math.PI * 2 + Math.PI / 2;
       return {
-        id: p.id, bot: !!p.bot, x: Math.cos(a) * 3, z: Math.sin(a) * 3.4, vx: 0, vz: 0,
+        id: p.id, bot: !!p.bot, team: this.play === 'f' || this.play === 'c' ? null : p.team ?? (i % 2 ? 'blau' : 'rot'), x: Math.cos(a) * 3, z: Math.sin(a) * 3.4, vx: 0, vz: 0,
         ix: 0, iz: 0, act: false, dash: 0, cool: 0, stun: 0, alive: true, out: null, score: 0,
-        ai: { t: 0, x: 0, z: 0, skill: 0.6 + this.rand() * 0.35 },
+        ai: { t: 0, x: 0, z: 0, skill: [0.42, 0.62, 0.79, 0.93][level] + this.rand() * 0.07 },
       };
     });
     this.phys = { acc: 34, fric: 7.5, max: 4.6, dash: 9, bump: 3.5 };
-    this[`init_${mode}`]();
+    if (this.def) this.def.init(this); else this[`init_${mode}`]();
   }
+
+  /** Sind p und q Gegner? */
+  foe(p, q) { return p !== q && (!p.team || p.team !== q.team); }
 
   input(pid, x, z, act) {
     const p = this.ps.find((q) => q.id === pid);
@@ -61,6 +73,7 @@ export class Arena {
       p.dash = Math.max(0, p.dash - dt);
       p.stun = Math.max(0, p.stun - dt);
       const can = p.stun <= 0;
+      if (p.act && can && this.def?.act) { p.act = false; this.def.act(this, p); }
       if (p.act && can && p.cool <= 0 && this.phys.dash) {
         const l = Math.hypot(p.ix, p.iz);
         if (l > 0.2) {
@@ -82,16 +95,19 @@ export class Arena {
       if (this.mode !== 'schubsen') {
         p.x = clamp(p.x, -HW + R, HW - R); p.z = clamp(p.z, -HH + R, HH - R);
       }
+      if (!p.fly) this.solid(p);
     }
-    const a = this.alive;
+    const a = this.free ? [] : this.alive;
     for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) {
       const p = a[i], q = a[j];
+      if (p.fly || q.fly) continue;
       let dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
       if (d >= 2 * R) continue;
       if (d < 0.001) { dx = 0.01; dz = 0; d = 0.01; }
       const nx = dx / d, nz = dz / d, over = (2 * R - d) / 2;
       p.x -= nx * over; p.z -= nz * over; q.x += nx * over; q.z += nz * over;
       const rel = (p.vx - q.vx) * nx + (p.vz - q.vz) * nz;
+      if (rel > 0) this.def?.ram?.(this, p, q);
       if (rel > 0) this.ram?.(p, q, p.vx * nx + p.vz * nz, -(q.vx * nx + q.vz * nz));
       if (rel > 0) {
         const pd = p.dash > 0 ? 1 : 0, qd = q.dash > 0 ? 1 : 0;
@@ -101,10 +117,25 @@ export class Arena {
         q.push = Math.max(q.push || 0, toQ); p.push = Math.max(p.push || 0, toP);
         if (rel > 3) this.events.push({ e: 'bump', p: p.id, q: q.id });
       }
-      this.touch?.(p, q);
+      if (this.def) this.def.touch?.(this, p, q); else this.touch?.(p, q);
     }
-    this[`step_${this.mode}`](dt);
+    if (this.def) this.def.step(this, dt); else this[`step_${this.mode}`](dt);
     if (this.t >= this.dur) this.done = true;
+  }
+
+  /** Wände (Rechtecke) und runde Hindernisse schieben den Spieler hinaus. */
+  solid(p) {
+    for (const w of this.walls) {
+      if (w.off) continue;
+      const dx = p.x - clamp(p.x, w.x - w.w, w.x + w.w), dz = p.z - clamp(p.z, w.z - w.h, w.z + w.h), d = Math.hypot(dx, dz);
+      if (d >= R) continue;
+      if (d < 1e-6) { p.z = p.z > w.z ? w.z + w.h + R : w.z - w.h - R; continue; }
+      p.x += (dx / d) * (R - d); p.z += (dz / d) * (R - d);
+    }
+    for (const q of this.rocks) {
+      const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz) || 0.01, min = q.r + R;
+      if (d < min) { p.x = q.x + (dx / d) * min; p.z = q.z + (dz / d) * min; }
+    }
   }
 
   // ---------- Talerregen ----------
@@ -273,7 +304,7 @@ export class Arena {
   /** a und b: wie schnell p und q aufeinander zufahren. Der Punkt geht an den, der mehr Schwung hat. */
   ramCar(p, q, a, b) {
     const [w, l, v, o] = a >= b ? [p, q, a, b] : [q, p, b, a];
-    if (v < 2 || v - o < 0.4 || l.safe > 0 || w.stun > 0) return;
+    if (!this.foe(w, l) || v < 2 || v - o < 0.4 || l.safe > 0 || w.stun > 0) return;
     const n = w.dash > 0 ? 2 : 1;
     w.score += n; l.safe = 1.1; l.stun = 0.45;
     this.events.push({ e: 'ram', p: w.id, q: l.id, v: n });
@@ -315,7 +346,7 @@ export class Arena {
     }
     // Erst alle Treffer sammeln, dann werten: Wer sich gegenseitig anleuchtet, punktet auf beiden Seiten.
     const hits = [];
-    for (const p of this.ps) if (p.light > 0 && p.stun <= 0) for (const q of this.ps) if (q !== p && q.safe <= 0 && this.inBeam(p, q)) hits.push([p, q]);
+    for (const p of this.ps) if (p.light > 0 && p.stun <= 0) for (const q of this.ps) if (this.foe(p, q) && q.safe <= 0 && this.inBeam(p, q)) hits.push([p, q]);
     for (const [p, q] of hits) {
       if (q.safe > 0 && q.by) continue; // im selben Moment von zwei Lampen getroffen: zählt nur einmal
       p.score++; q.by = p.id; q.safe = 2.4; q.stun = 1; q.light = 0;
@@ -336,7 +367,15 @@ export class Arena {
       const d = Math.hypot(q.x - p.x, q.z - p.z);
       return d < b.d ? { d, q } : b;
     }, { d: Infinity, q: null });
-    const others = this.alive.filter((q) => q !== p);
+    const others = this.alive.filter((q) => this.foe(p, q));
+    const j = (1 - ai.skill) * 0.7;
+    if (this.def) {
+      const m = this.def.think(this, p, { near, go: (x, z, w = 1) => { const l = Math.hypot(x - p.x, z - p.z) || 1; return { x: (x - p.x) / l, z: (z - p.z) / l, w }; } });
+      const l = Math.max(1, Math.hypot(m.x, m.z));
+      ai.x = (m.x / l) * m.w + (this.rand() - 0.5) * j * m.w; ai.z = (m.z / l) * m.w + (this.rand() - 0.5) * j * m.w;
+      p.ix = ai.x; p.iz = ai.z;
+      return;
+    }
 
     if (this.mode === 'talerregen') {
       const bomb = near(this.drops.filter((d) => d.kind === 0 && d.h < 5));
@@ -411,7 +450,7 @@ export class Arena {
         if (o.d < 1.9 && d < this.rad * 0.5 && this.rand() < 0.3 * ai.skill) p.act = true;
       }
     }
-    const l = Math.hypot(tx, tz) || 1, j = (1 - ai.skill) * 0.7;
+    const l = Math.hypot(tx, tz) || 1;
     ai.x = (tx / l) * w + (this.rand() - 0.5) * j * w; ai.z = (tz / l) * w + (this.rand() - 0.5) * j * w;
     p.ix = ai.x; p.iz = ai.z;
   }
@@ -424,6 +463,11 @@ export class Arena {
         (p.alive ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (p.dash > 0 ? 4 : 0), p.score, r2(p.cool)]),
     };
     if (!full) { if (this.events.length) m.ev = this.events; this.events = []; }
+    if (this.def) {
+      this.def.snap?.(this, m, full);
+      if (full && this.walls.length) m.walls = this.walls.filter((w) => !w.tor).map((w) => [r2(w.x), r2(w.z), r2(w.w), r2(w.h)]);
+      if (full && this.rocks.length) m.rocks = this.rocks.map((q) => [r2(q.x), r2(q.z), r2(q.r), q.k ?? 'fels']);
+    }
     if (this.mode === 'talerregen') m.d = this.drops.map((d) => [d.id, d.kind, r2(d.x), r2(d.z), r2(d.h)]);
     if (this.mode === 'kartoffel') { m.h = this.holder; m.f = r2(this.fuse / this.fuse0); }
     if (this.mode === 'rasenmaehen') { if (full) m.g = Array.from(this.grid); else { m.gd = this.diff; this.diff = []; } }
@@ -438,7 +482,8 @@ export class Arena {
   scores() {
     const out = {};
     for (const p of this.ps) {
-      if (this.mode === 'talerregen') out[p.id] = p.score;
+      if (this.def) out[p.id] = this.def.score(this, p);
+      else if (this.mode === 'talerregen') out[p.id] = p.score;
       else if (['rasenmaehen', 'autoscooter', 'lichtaus'].includes(this.mode)) out[p.id] = p.score;
       else out[p.id] = p.alive ? 9999 : r2(p.out);
     }

@@ -1,6 +1,7 @@
 // Weltdefinitionen – wird von Server (Spielregeln) und Client (3D-Darstellung) gemeinsam genutzt.
 //
 // Feldtypen: s Start · b +Taler · r −Taler · e Weltereignis · i Item · k Karl-Feld
+//            h Verkaufsstand · w Warp · g Glück · p Pech · d Duell
 // Punkte sind [x, y, z]; y ist die Höhe. Die Felder werden gleichmäßig auf der Kurve verteilt.
 
 export const WORLDS = [
@@ -21,7 +22,7 @@ export const WORLDS = [
     loop: {
       pts: [[-11, 0, 5], [-6, 0, 8], [0, 0.3, 6.5], [6, 0.5, 8.5], [11.5, 0.3, 5], [10, 0.8, -1],
         [12, 1, -6], [6, 1.2, -8.5], [1, 1, -6], [-5, 0.8, -8.5], [-11.5, 0.5, -6], [-9.5, 0, -1]],
-      types: 'sbbiberbkbebrbibebbrbkbebibrbekb',
+      types: 'sbbigerbkhebpbidebbrwkbehibdbegb',
     },
     branches: [
       { from: [0, 6.5], to: [1, -6], pts: [[0.6, 0.5, 2], [0, 0.7, -2]], types: 'rber', label: 'Trampelpfad' },
@@ -44,7 +45,7 @@ export const WORLDS = [
     loop: {
       pts: [[-13, 0.4, 3], [-8, 0.4, 7], [-2, 0.4, 8], [4, 0.5, 6], [8, 0.5, 8.5], [13, 0.6, 5],
         [13.5, 0.8, -1], [9, 1.2, -5], [3.5, 1.4, -7.5], [-2, 1, -5], [-7, 0.8, -7.5], [-12.5, 0.6, -4]],
-      types: 'sbebbirbkbbebrbibbekbrbibebrbbkb',
+      types: 'sbebgirbkhbebpbidbekwrbihebdbbgb',
     },
     branches: [
       { from: [4, 6], to: [-2, -5], pts: [[2.4, -0.1, 2.4], [-0.6, -0.1, -1.4]], types: 'bib', label: 'Wattweg', tide: true },
@@ -67,7 +68,7 @@ export const WORLDS = [
     loop: {
       pts: [[-12, 0.2, 6], [-6, 0.2, 9], [1, 0.4, 8.5], [8, 0.8, 8], [12.5, 1.2, 3], [11.5, 1.8, -3.5],
         [6.5, 2.4, -8], [0, 2.8, -9], [-6.5, 2.4, -8], [-11.5, 1.6, -4.5], [-13, 0.8, 1]],
-      types: 'sbibbebrkbbiebbrbkbebribbebrbkbb',
+      types: 'sbibgebrkhbiedbpbkbewribhebdbgbb',
     },
     branches: [
       { from: [1, 8.5], to: [0, -9], pts: [[0.5, 1.4, 4], [0, 2, 0], [0, 2.4, -4.5]], types: 'bibkbb', label: 'Zugbrücke', toll: 5 },
@@ -90,7 +91,7 @@ export const WORLDS = [
     loop: {
       pts: [[-12, 0, 7], [-6, 0.2, 9], [1, 0.3, 8], [7, 0.6, 9], [12.5, 1.2, 5], [11, 2.4, -1],
         [12, 3.8, -6], [6, 5, -8.5], [0, 5.6, -6.5], [-5, 4.4, -8.5], [-11, 2.8, -6.5], [-9, 1.4, -1], [-13, 0.5, 3]],
-      types: 'sbbibbrbkbebibbrebkbibebrbbekbrbib',
+      types: 'sbbibgrbkhebidbpebkbiwebrbhegbdbib',
     },
     branches: [
       { from: [1, 8], to: [0, -6.5], pts: [[2.5, 2, 3.5], [1.5, 4, -1.5]], types: 'rbir', label: 'Skilift' },
@@ -109,7 +110,7 @@ export const WORLDS = [
     loop: {
       pts: [[-12, 0, 5], [-7, 1, 8.5], [-1, 2, 7], [3, 1, 3.5], [8, 0, 6.5], [13, 1, 4],
         [12, 2.2, -3], [7, 3, -7.5], [2, 2, -4], [-3, 1, -8], [-9, 2, -8], [-13, 1, -2]],
-      types: 'sbbebibrbbkebbibrbekbbirbebbkbrb',
+      types: 'sbbegibrbhkebdibpbekwbirhebbgbdb',
     },
     branches: [
       { from: [3, 3.5], to: [2, -4], pts: [[2.2, 2.6, 0]], types: 'er', label: 'Sternenbrücke' },
@@ -133,7 +134,7 @@ export const WORLDS = [
     loop: {
       pts: [[-12, 0, 5.5], [-7, 0, 8.5], [-1.5, 0.2, 6.5], [4, 0.3, 8.5], [10, 0.3, 7.5], [13, 0.4, 2.5], [9.5, 0.6, -1],
         [12, 0.8, -6], [6, 0.8, -8.5], [0, 0.6, -6.5], [-6, 0.6, -8.5], [-12.5, 0.4, -6], [-10, 0.1, -0.5]],
-      types: 'sbebibrbekbbreibbkbebribbekrbbib',
+      types: 'sbebigrbekhbpeidbkbewribhegdbbib',
     },
     branches: [
       { from: [-1.5, 6.5], to: [0, -6.5], pts: [[-1.8, 0.4, 2.5], [-0.6, 0.5, -2.5]], types: 'ribe', label: 'Budengasse' },
@@ -157,12 +158,35 @@ export const WORLDS = [
     loop: {
       pts: [[-12.5, 0.2, 6], [-7, 0.1, 8.8], [-0.5, 0.2, 8], [6, 0.3, 8.8], [12, 0.5, 6.5], [12.5, 0.9, 0.5],
         [10.5, 1.4, -5], [5, 1.7, -8], [-1, 1.8, -7], [-7, 1.4, -8.5], [-12.5, 0.9, -5.5], [-11, 0.4, 0]],
-      types: 'sbibrebkbribebbrkbebribbrkbebibr',
+      types: 'sbibregkhribedbpkbewribbrghebibd',
     },
     // Geheimgänge: je Runde ist genau einer offen.
     branches: [
       { from: [-5, 8.6], to: [-5, -8], pts: [[-5.2, 0.4, 4], [-4.6, 0.9, -1], [-5, 1.2, -4.5]], types: 'birebk', label: 'Geheimgang', secret: 0 },
       { from: [5, 8.7], to: [5, -8], pts: [[4.8, 0.5, 4], [4.2, 1, -0.5], [4.8, 1.4, -4.5]], types: 'riebib', label: 'Gruftgang', secret: 1 },
+    ],
+  },
+  {
+    id: 'dino',
+    name: 'Dino-Vulkan',
+    tagline: 'Farne, Saurier und ein Berg mit schlechter Laune.',
+    eventName: 'Flugsaurier',
+    eventHint: 'Der Flugsaurier schnappt dich und setzt dich bei jemand anderem ab.',
+    ui: { main: '#c23a16', deep: '#3a1420', soft: '#ffe2d0' },
+    sky: ['#5c7fa6', '#f3b98c'], sun: ['#ffd9ae', 3.5],
+    tint: '#e6e08a', rock: '#8a6f6a',
+    ground: '#5f9a3c', high: '#7a6a5c', side: '#5a3d38',
+    trail: '#b98f68',
+    sea: { kind: 'water', colors: ['#5f9c86', '#1f5a58', '#eef2dc'], y: -1.0 },
+    path: '#ecd2ac',
+    drop: 2.8, noise: 0.3,
+    loop: {
+      pts: [[-12.5, 0.1, 5], [-8, 0.1, 8.5], [-2, 0.2, 7], [3.5, 0.3, 8.8], [9.5, 0.3, 7.5], [13, 0.6, 2.5],
+        [11, 1, -2.5], [12, 1.4, -7], [6.5, 1.8, -8.8], [0.5, 1.8, -7], [-5.5, 1.5, -8.8], [-11.5, 0.9, -6.5], [-10, 0.4, -0.5]],
+      types: 'sbeibgrbkhebpidbekbrwbeihrbgbebd',
+    },
+    branches: [
+      { from: [-2, 7], to: [0.5, -7], pts: [[-2.6, 0.7, 3], [-1.6, 1.2, -1.5]], types: 'gibr', label: 'Lavapfad', lava: true },
     ],
   },
 ];
@@ -208,7 +232,7 @@ function spread(samples, count) {
   return out;
 }
 
-const TYPE = { s: 'start', b: 'plus', r: 'minus', e: 'event', i: 'item', k: 'karl' };
+const TYPE = { s: 'start', b: 'plus', r: 'minus', e: 'event', i: 'item', k: 'karl', h: 'shop', w: 'warp', g: 'glueck', p: 'pech', d: 'duell' };
 const cache = new Map();
 
 /**
