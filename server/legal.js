@@ -50,9 +50,11 @@ const datenschutz = (o) => page('Datenschutz', `
 <ul>
 <li>Name, Farbe und Foto fürs nächste Mal</li>
 <li>Raumcode und Schlüssel deines Platzes, bis du den Raum verlässt</li>
-<li>ob der Ton an ist</li>
+<li>Lautstärke von Musik und Effekten</li>
+<li>den Spielstand eurer letzten angefangenen Partie, also Namen, Farben, Taler, Kronen, Items und Positionen aller, die mitspielen. Fotos sind nicht dabei. So könnt ihr später weiterspielen. Ist die Partie zu Ende, wird er gelöscht.</li>
+<li>deine Statistik, Bestwerte und Erfolge</li>
 </ul>
-<p>Das ist für die Funktionen nötig, die du nutzt (§ 25 Abs. 2 Nr. 2 TDDDG), und dient nicht dazu, dich wiederzuerkennen oder zu verfolgen. Du löschst es, indem du in deinem Browser die Websitedaten dieser Seite löschst.</p>
+<p>Den Spielstand haben alle, die mitspielen, auf ihrem Gerät. Statistik und Erfolge gibt es nur auf deinem. Der Server bekommt den Spielstand erst, wenn du auf „Partie fortsetzen“ tippst. Das alles ist für die Funktionen nötig, die du nutzt (§ 25 Abs. 2 Nr. 2 TDDDG), und dient nicht dazu, dich wiederzuerkennen oder zu verfolgen. Du löschst es, indem du in deinem Browser die Websitedaten dieser Seite löschst.</p>
 
 <h2>Kamera und Galerie</h2>
 <p>Karl Party greift nicht selbst auf Kamera oder Galerie zu. Dein Handy öffnet sie, wenn du es antippst, und übergibt nur das Bild, das du auswählst.</p>

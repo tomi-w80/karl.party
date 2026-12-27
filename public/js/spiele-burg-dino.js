@@ -110,7 +110,7 @@ export function eierlauf(ctx) {
       const px = x, py = sy, ovx = vx, ovy = vyy; x += (tx - x) * Math.min(1, dt * 16); sy += (ty - sy) * Math.min(1, dt * 16); vx = vx * 0.6 + ((x - px) / Math.max(dt, 0.004)) * 0.4; vyy = vyy * 0.6 + ((sy - py) / Math.max(dt, 0.004)) * 0.4;
       // Je weiter oben der Löffel, desto schneller geht es voran.
       const want = drag || keys.size ? clamp((430 - sy) / 210, 0, 1) * 185 : 0; sp += (want - sp) * Math.min(1, dt * 2.6); y += sp * dt; const off = Math.abs(x - path(y)) - half(y), rough = off > 0 ? 1 : 0;
-      ux += (-(vx - ovx) * 0.5 - ox * 58 * dt * 60 * 0.017 + (rough ? Math.sin(t * 31) * 26 : 0)) * 1; uy += (-(vyy - ovy) * 0.42 - oy * 58 * dt * 60 * 0.017 + (rough ? Math.cos(t * 27) * 22 : 0)); ux *= 1 - dt * 3.4; uy *= 1 - dt * 3.4; ux = clamp(ux, -330, 330); uy = clamp(uy, -330, 330); ox += ux * dt; oy += uy * dt; if (rough && Math.random() < dt * 5) ctx.sfx('bump');
+      ux += (-(vx - ovx) * 0.62 - ox * 58 * dt * 60 * 0.017 + (rough ? Math.sin(t * 31) * 26 : 0)) * 1; uy += (-(vyy - ovy) * 0.52 - oy * 58 * dt * 60 * 0.017 + (rough ? Math.cos(t * 27) * 22 : 0)); ux *= 1 - dt * 3.4; uy *= 1 - dt * 3.4; ux = clamp(ux, -330, 330); uy = clamp(uy, -330, 330); ox += ux * dt; oy += uy * dt; if (rough && Math.random() < dt * 5) ctx.sfx('bump');
       const m = Math.floor(y / M); if (m > best) best = Math.min(400, m); if (tick(dt)) ctx.score(best, Math.min(1, best / 230));
       if (Math.hypot(ox, oy) > R) { lost = 1.25; egg = { x: x + ox, y: sy + oy, vx: ux * 0.8, vy: -120, s: 0 }; ctx.sfx('knack'); pop.add('Knack!', x, sy - 60, '#ff8f9a', 36); }
     }

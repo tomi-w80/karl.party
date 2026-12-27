@@ -105,18 +105,18 @@ export const MINIGAMES = {
   dosenwerfen: { name: 'Dosenwerfen', modes: 'fto', bot: [14, 48], kind: 'solo', dur: 40, world: 'jahrmarkt', how: 'Wirf die Dosen um. Je weiter du wischst, desto höher fliegt der Ball. Goldene zählen drei, alle auf einmal gibt fünf extra.', control: 'Nach oben wischen', score: { dir: 'desc', min: 0, max: 300, unit: 'Punkte' } },
   // überall, jeder gegen jeden oder Team gegen Team
   reaktion: { name: 'Reaktionstest', kind: 'solo', modes: 'fto', dur: 40, bot: [290, 620], end: 0.75, how: 'Tippe, sobald das Licht grün wird. Fünf Versuche zählen. Bei Gelb und Blau bleibst du ruhig!', control: 'Tippen', score: { dir: 'asc', min: 0, max: 2000, unit: 'ms' } },
-  hindernis: { name: 'Hindernis\u00adrennen', kind: 'solo', modes: 'fto', dur: 45, bot: [24000, 36000], end: 't', late: 80000, how: 'Spring über Kisten und Pfützen. Wer stolpert, verliert Zeit. Lange drücken heißt höher springen.', control: 'Tippen oder halten', score: { dir: 'asc', min: 0, max: 90000, unit: 'time' } },
+  hindernis: { name: 'Hindernis\u00adrennen', kind: 'solo', modes: 'fto', dur: 45, bot: [21000, 32000], end: 't', late: 80000, how: 'Spring über Kisten und Pfützen. Wer stolpert, verliert Zeit. Lange drücken heißt höher springen.', control: 'Tippen oder halten', score: { dir: 'asc', min: 0, max: 90000, unit: 'time' } },
   gedaechtnis: { name: 'Gedächtnis\u00adspiel', kind: 'solo', modes: 'fto', dur: 50, bot: [5, 14], how: 'Finde die Paare. Ist das Feld leer, kommt ein neues.', control: 'Tippen', score: { dir: 'desc', min: 0, max: 60, unit: 'Paare' } },
   seilziehen: { name: 'Seilziehen', kind: 'arena', modes: 'to', dur: 35, unit: 'zug', btn: 'Zieh!', how: 'Zieht genau dann, wenn sich die Ringe treffen. Wer zu früh drückt, rutscht weg.', control: 'Knopf im Takt drücken' },
   farben: { name: 'Farbenspiel', kind: 'arena', modes: 'f', dur: 60, unit: 'leben', btn: 'Sprint', how: 'Lauf auf die angesagte Farbe. Alle anderen Platten fallen gleich weg.', control: 'Ziehen zum Laufen, Knopf zum Sprinten' },
   balance: { name: 'Balance-Spiel', kind: 'solo', modes: 'fto', dur: 40, bot: [90, 380], how: 'Halte den Tellerstapel gerade. Der Wind wird immer stärker. Fällt er um, fängst du neu an.', control: 'Links oder rechts halten', score: { dir: 'desc', min: 0, max: 420, unit: 'Punkte' } },
   ballon: { name: 'Ballonplatzen', kind: 'solo', modes: 'fto', dur: 35, bot: [22, 58], how: 'Lass die Ballons platzen. Kleine zählen mehr. Die schwarzen mit Zündschnur kosten fünf.', control: 'Tippen', score: { dir: 'desc', min: -50, max: 220, unit: 'Punkte' } },
   plattform: { name: 'Plattform-Springen', kind: 'solo', modes: 'fto', dur: 45, bot: [60, 190], how: 'Hüpf von Brett zu Brett nach oben. Rissige Bretter halten nur einmal.', control: 'Links oder rechts halten', score: { dir: 'desc', min: 0, max: 500, unit: 'Meter' } },
-  rhythmus: { name: 'Rhythmusspiel', kind: 'solo', modes: 'fto', dur: 38, bot: [70, 190], how: 'Tippe die Spur an, wenn die Note auf der Linie ist. Lange Serien geben mehr Punkte.', control: 'Drei Spuren tippen', score: { dir: 'desc', min: 0, max: 400, unit: 'Punkte' } },
+  rhythmus: { name: 'Rhythmusspiel', kind: 'solo', modes: 'fto', dur: 38, bot: [85, 215], how: 'Tippe die Spur an, wenn die Note auf der Linie ist. Lange Serien geben mehr Punkte.', control: 'Drei Spuren tippen', score: { dir: 'desc', min: 0, max: 400, unit: 'Punkte' } },
   eisschollen: { name: 'Eisschollen-Springen', kind: 'solo', modes: 'fto', dur: 40, bot: [9, 27], how: 'Spring von Scholle zu Scholle über den Fluss. Wer ins Wasser fällt, rutscht drei Reihen zurück.', control: 'Tippen zum Springen', score: { dir: 'desc', min: 0, max: 90, unit: 'Schollen' } },
   // überall, gemeinsam
-  truhe: { name: 'Die Schatztruhe', kind: 'arena', modes: 'c', dur: 50, unit: 'coop', goal: 10, what: 'Schlösser', how: 'Auf jeder Platte muss jemand stehen, und zwar gleichzeitig. Dann springt ein Schloss auf. Schafft ihr zehn?', control: 'Ziehen zum Laufen' },
-  transport: { name: 'Das dicke Ei', kind: 'arena', modes: 'ct', dur: 55, unit: 'coop', goal: 4, what: 'Eier im Nest', how: 'Schiebt das Ei um die Felsen herum ins Nest. Zu zweit geht es viel leichter.', control: 'Ziehen zum Schieben' },
+  truhe: { name: 'Die Schatztruhe', kind: 'arena', modes: 'c', dur: 50, unit: 'coop', goal: 10, one: 'Schloss', what: 'Schlösser', how: 'Auf jeder Platte muss jemand stehen, und zwar gleichzeitig. Dann springt ein Schloss auf. Schafft ihr zehn?', control: 'Ziehen zum Laufen' },
+  transport: { name: 'Das dicke Ei', kind: 'arena', modes: 'ct', dur: 55, unit: 'coop', goal: 4, one: 'Ei im Nest', what: 'Eier im Nest', how: 'Schiebt das Ei um die Felsen herum ins Nest. Zu zweit geht es viel leichter.', control: 'Ziehen zum Schieben' },
   parcours: { name: 'Einer hält die Tür', kind: 'arena', modes: 'c', dur: 60, unit: 'ziel', goal: 1, how: 'Ein Tor bleibt nur offen, solange jemand auf der Platte steht. Helft euch, bis alle oben im Ziel sind.', control: 'Ziehen zum Laufen' },
   lotse: { name: 'Der Lotse', kind: 'arena', modes: 't', min: 4, dur: 60, unit: 'wege', how: 'Der Lotse schwebt und sieht die Fallen. Die anderen laufen ihm nach. Oben angekommen, wird getauscht.', control: 'Ziehen zum Laufen', roles: true },
   verteidigen: { name: 'Schloss verteidigen', kind: 'arena', modes: 'c', dur: 50, unit: 'tor', goal: 1, btn: 'Rempeln', how: 'Die Blechritter wollen zum Tor. Rempelt sie um, bevor sie unten ankommen. Dicke brauchen mehrere Stöße.', control: 'Ziehen zum Laufen, Knopf zum Rempeln' },
@@ -126,7 +126,7 @@ export const MINIGAMES = {
   blumen: { name: 'Blumen richtig gießen', kind: 'solo', modes: 'fto', dur: 40, world: 'garten', bot: [35, 95], how: 'Halte den Finger auf einen Topf, bis das Wasser zwischen den Strichen steht. Zu viel ist auch nicht gut.', control: 'Halten und loslassen', score: { dir: 'desc', min: 0, max: 200, unit: 'Punkte' } },
   kaninchen: { name: 'Kaninchen fangen', kind: 'arena', modes: 'fto', each: [7, 26], dur: 40, world: 'garten', unit: 'punkte', btn: 'Sprint', how: 'Die Kaninchen hauen ab, sobald du kommst. Treib sie in die Ecke! Das goldene zählt drei.', control: 'Ziehen zum Laufen, Knopf zum Sprinten' },
   obst: { name: 'Obst sammeln', kind: 'arena', modes: 'fto', each: [12, 32], dur: 45, world: 'garten', unit: 'punkte', btn: 'Rempeln', how: 'Trag das Obst in deinen Korb. Drei Stück passen in die Arme, machen dich aber langsam. Gerempelte lassen fallen.', control: 'Ziehen zum Laufen, Knopf zum Rempeln' },
-  schnecken: { name: 'Schneckenrennen', kind: 'solo', modes: 'fto', dur: 45, world: 'garten', bot: [24000, 36000], end: 't', late: 80000, how: 'Halten zum Kriechen. Wird die Schnecke zu warm, verkriecht sie sich im Haus. Lass sie rechtzeitig verschnaufen.', control: 'Halten und loslassen', score: { dir: 'asc', min: 0, max: 90000, unit: 'time' } },
+  schnecken: { name: 'Schneckenrennen', kind: 'solo', modes: 'fto', dur: 45, world: 'garten', bot: [21000, 32000], end: 't', late: 80000, how: 'Halten zum Kriechen. Wird die Schnecke zu warm, verkriecht sie sich im Haus. Lass sie rechtzeitig verschnaufen.', control: 'Halten und loslassen', score: { dir: 'asc', min: 0, max: 90000, unit: 'time' } },
   schlauch: { name: 'Gartenschlauch-Duell', kind: 'arena', modes: 'ft', dur: 45, world: 'garten', unit: 'punkte', btn: 'Spritz!', how: 'Spritz die anderen nass. Der Strahl geht dahin, wohin du läufst.', control: 'Ziehen zum Laufen, Knopf zum Spritzen' },
   unkraut: { name: 'Unkraut entfernen', kind: 'solo', modes: 'fto', dur: 35, world: 'garten', bot: [16, 42], how: 'Wisch das Unkraut nach oben heraus. Die Blumen bleiben stehen!', control: 'Nach oben wischen', score: { dir: 'desc', min: -40, max: 160, unit: 'Punkte' } },
   // Karl-Orbit
@@ -185,7 +185,8 @@ export function modeName(mode, teams = {}) {
   return mode === 'f' ? 'Jeder gegen jeden' : `${Math.max(rot, blau)} gegen ${Math.min(rot, blau)}`;
 }
 
-const plain = (n, one, many) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
+const zahl = (n) => String(n).replace('.', ',').replace('-', '−');
+const plain = (n, one, many) => (n === 1 ? `1 ${one}` : `${zahl(n)} ${many}`);
 const komma = (v, d) => v.toFixed(d).replace('.', ',');
 const ONE = { Punkte: 'Punkt', Steine: 'Stein', Signale: 'Signal', Lücken: 'Lücke', Paare: 'Paar', Schollen: 'Scholle', Planeten: 'Planet', Ringe: 'Ring', Kabel: 'Kabel', Riegel: 'Riegel', Meter: 'Meter' };
 export function formatScore(gameId, s) {
@@ -196,20 +197,20 @@ export function formatScore(gameId, s) {
     if (u === 'time') return s >= (g.late ?? 80000) ? 'nicht im Ziel' : `${komma(s / 1000, 2)} s`;
     if (u === 'daneben') return `${komma(s / 1000, 2)} s daneben`;
     if (u === 'ms') return s >= 2000 ? 'verschlafen' : `${s} ms im Schnitt`;
-    return ONE[u] ? plain(s, ONE[u], u) : `${s} ${u}`;
+    return ONE[u] ? plain(s, ONE[u], u) : `${zahl(s)} ${u}`;
   }
   switch (g.unit) {
     case 'taler': return plain(s, 'Taler', 'Taler');
     case 'punkte': return plain(s, 'Punkt', 'Punkte');
-    case 'prozent': return `${s} % gemäht`;
+    case 'prozent': return `${zahl(s)} % gemäht`;
     case 'sek': return `${komma(s, 1)} s gehalten`;
     case 'runden': return `${komma(s, 1)} Runden`;
     case 'wege': return plain(Math.floor(s), 'Weg geschafft', 'Wege geschafft');
     case 'zug': return s > 50 ? 'gewonnen' : s < 50 ? 'umgezogen' : 'gleichauf';
-    case 'coop': return `${komma(s, s % 1 ? 1 : 0)} ${g.what}`;
+    case 'coop': return s === 1 ? `1 ${g.one}` : `${komma(s, s % 1 ? 1 : 0)} ${g.what}`;
     case 'ziel': return s >= 1 ? 'alle im Ziel' : `${Math.round(s * 100)} % im Ziel`;
     case 'tor': return s > 0 ? `Tor steht noch (${s} von 10)` : 'Tor gefallen';
-    default: return s >= 9999 ? 'überlebt' : `${komma(s, 1)} s überlebt`;
+    default: return s >= g.dur ? 'überlebt' : `${komma(s, 1)} s überlebt`;
   }
 }
 
@@ -217,7 +218,7 @@ export function formatScore(gameId, s) {
 export function teamScores(gameId, scores, teams) {
   const g = MINIGAMES[gameId], asc = g.score?.dir === 'asc', none = asc ? g.score.max : g.score?.min ?? 0, out = {};
   for (const t of ['rot', 'blau']) {
-    const list = Object.keys(scores).filter((p) => teams[p] === t).map((p) => scores[p] ?? none);
+    const list = Object.keys(scores).filter((p) => teams[p] === t).map((p) => (g.unit === 'leben' ? Math.min(scores[p] ?? none, g.dur) : scores[p] ?? none)); // wer überlebt, zählt mit der vollen Zeit
     if (list.length) out[t] = list.reduce((a, b) => a + b, 0) / list.length;
   }
   return out;

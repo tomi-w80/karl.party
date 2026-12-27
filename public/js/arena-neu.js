@@ -114,7 +114,7 @@ export const NEU = {
   },
 
   farben: {
-    look: ['#3f9fe0', LAYER.snow, 0.22, 'stein'], tief: -1,
+    look: ['#3f9fe0', LAYER.snow, 0.22, 'stein'], tief: -0.05, // der Rahmen ist darunter massiv
     build(v) {
       const n = 35, box = new THREE.BoxGeometry(1.94, 0.5, 2.11), c = new THREE.Color(); v.tiles = new THREE.InstancedMesh(box, lacquer({ color: '#fff', roughness: 0.42 }), n); v.tiles.receiveShadow = true; v.tiles.frustumCulled = false;
       for (let i = 0; i < n; i++) v.tiles.setColorAt(i, c); v.scene.add(v.tiles); v.ty = Array(n).fill(-0.25); v.dm = new THREE.Object3D(); v.spritz = ['#8fdcf2', '#fff'];

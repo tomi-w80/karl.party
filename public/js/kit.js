@@ -59,7 +59,7 @@ export function pad(ctx, W, H, draw, on = {}) {
 export function pops() {
   let list = [];
   return {
-    add: (s, x, y, color = '#ffc21a', size = 30) => list.push({ s: String(s), x, y, color, size, t: 0 }),
+    add: (s, x, y, color = '#ffc21a', size = 30) => { const b = Math.min(180, String(s).length * size * 0.36 + 6); list.push({ s: String(s), x: Math.max(b, Math.min(360 - b, x)), y, color, size, t: 0 }); },
     draw(g, dt) { for (const p of list) { p.t += dt; g.globalAlpha = Math.max(0, Math.min(1, (0.9 - p.t) * 3)); text(g, p.s, p.x, p.y - p.t * 48, p.size * Math.min(1, 0.5 + p.t * 5), p.color, INK); g.globalAlpha = 1; } list = list.filter((p) => p.t < 0.9); },
   };
 }

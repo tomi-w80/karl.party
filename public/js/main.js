@@ -506,7 +506,7 @@ function startArena(cur, id) {
     if (!st && unit && team) { const [r, b] = ['rot', 'blau'].map((k) => view.pawns.filter((w) => mg.teams[w.id] === k)), even = r.length === b.length && ['taler', 'punkte'].includes(g.unit), f = (l) => (even ? String(l.reduce((a, w) => a + w.score, 0)) : unit(Math.round(avg(l) * 10) / 10)).replace('.', ','); st = { teams: [f(r), f(b)] }; }
     if (!st && unit && mg.mode === 'c') { const n = view.pawns.reduce((a, w) => a + w.score, 0); st = { text: `Zusammen ${unit(Math.round(n * 10) / 10)} von ${unit(mg.goal)}`, p: n / mg.goal }; }
     const k = JSON.stringify(st ?? null), box = $('#lage');
-    if (box && (k !== shown || !box.firstChild)) { shown = k; box.replaceChildren(...(!st ? [] : st.teams ? [h('span.stand', null, h('b.rot', null, st.teams[0]), h('b.blau', null, st.teams[1])), st.text && h('span.lage', null, st.text)] : [h('span.lage', { style: { '--p': `${Math.min(1, Math.max(0, st.p ?? 0)) * 100}%`, ...(st.c && { '--l': st.c }) } }, st.text)])); }
+    if (box && (k !== shown || !box.firstChild)) { shown = k; box.replaceChildren(...(!st ? [] : st.teams ? [h('span.stand', null, h('b.rot', null, st.teams[0]), h('b.blau', null, st.teams[1])), st.text && h('span.lage', null, st.text)].filter(Boolean) : [h('span.lage', { style: { '--p': `${Math.min(1, Math.max(0, st.p ?? 0)) * 100}%`, ...(st.c && { '--l': st.c }) } }, st.text)])); }
     const mine = view.pawns.find((w) => w.id === me), d = $('#dash');
     if (d && mine) { d.classList.toggle('wait', mine.cool > 0); d.disabled = !mine.alive; }
   };

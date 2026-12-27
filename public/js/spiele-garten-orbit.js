@@ -35,7 +35,7 @@ export function blumen(ctx) {
 
 // ---------- Schneckenrennen ----------
 export function schnecken(ctx) {
-  const { rand } = ctx, W = 360, H = 520, LEN = 21, now = clock(ctx), shade2 = [];
+  const { rand } = ctx, W = 360, H = 520, LEN = 18, now = clock(ctx), shade2 = [];
   for (let x = 3.5; x < LEN - 2;) { const w = rand.range(1.3, 2.4); shade2.push([x, x + w]); x += w + rand.range(2.4, 4); }
   let x = ctx.part * LEN, heat = 0.1, hold = false, hide = 0, t = 0, end = 0, live = null, puff = 0; const tick = every(0.4), pop = pops(), PX = 84;
   const lane = ctx.players, snail = (g, pid, px, y, s, inn, me) => {
@@ -168,7 +168,7 @@ export function planetenordnen(ctx) {
     backdrop(g, v, '#150c42', '#352070'); stars(g, v, t); g.strokeStyle = 'rgba(255,255,255,.17)'; g.lineWidth = 2; for (const q of list) { g.beginPath(); g.ellipse(...SUN, q.d * 0.86, q.d * 1.16, 0, 0, 7); g.stroke(); }
     const s = g.createRadialGradient(...SUN, 8, ...SUN, 58); s.addColorStop(0, '#fff6c0'); s.addColorStop(0.45, '#ffb52a'); s.addColorStop(1, 'rgba(255,140,20,0)'); g.fillStyle = s; g.fillRect(SUN[0] - 60, SUN[1] - 60, 120, 120);
     for (const q of list) { const [x, y] = at(q), sh = q === bad ? Math.sin(t * 50) * 5 : 0; g.globalAlpha = q.done ? 0.5 : 1; planet(g, x + sh, y, q.r, q.k, t); g.globalAlpha = 1; if (q.done) { g.fillStyle = '#1fc78a'; g.beginPath(); g.arc(x, y, 14, 0, 7); g.fill(); text(g, String(q.done), x, y + 1, 17, '#fff'); } if (q === bad) { g.strokeStyle = '#ef3340'; g.lineWidth = 5; g.beginPath(); g.arc(x + sh, y, q.r + 6, 0, 7); g.stroke(); } }
-    g.fillStyle = '#fff'; rr(g, 16, 8, 328, 42, 14); text(g, ask, 180, 30, 17.5, INK); text(g, String(score), 180, 494, 34, '#fff', INK); pop.draw(g, dt);
+    g.fillStyle = '#fff'; rr(g, 16, 8, 328, 42, 14); text(g, ask, 180, 30, 14.5, INK); text(g, String(score), 180, 494, 34, '#fff', INK); pop.draw(g, dt);
   }, { down: tap });
   return { stop: () => score, destroy: p.destroy };
 }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WebSocket } from 'ws';
 import { WORLDS, buildBoard, distance } from '../shared/worlds.js';
-import { MINIGAMES, ITEMS, FIELDS, RULES, rankScores, gamesForWorld, playable, modeFor, teamScores, COLORS } from '../shared/rules.js';
+import { MINIGAMES, ITEMS, FIELDS, RULES, rankScores, gamesForWorld, playable, modeFor, teamScores, formatScore, COLORS } from '../shared/rules.js';
 import { Arena, HW, HH } from '../server/arena.js';
 import { Room } from '../server/room.js';
 import { createApp } from '../server/index.js';
@@ -414,4 +414,13 @@ test('stärkere Computergegner gewinnen öfter, ohne besser zu würfeln', { time
     while (!a.done) a.step(1 / 30); const o = a.scores(); if (o.l !== o.m) wins[o.m > o.l ? 1 : 0]++;
   }
   assert.ok(wins[1] > wins[0] * 1.6, `Meister ${wins[1]} : Leicht ${wins[0]}`);
+});
+
+test('Teamwertung: Überlebende zählen mit der vollen Spielzeit, Zahlen sind deutsch geschrieben', () => {
+  const t = { a: 'rot', b: 'blau', c: 'blau', d: 'blau' }, s = teamScores('kanonen', { a: 9999, b: 3.5, c: 9999, d: 8 }, t);
+  assert.equal(formatScore('kanonen', s.rot), 'überlebt');
+  assert.ok(s.blau < s.rot && s.blau > 8, `Durchschnitt ${s.blau}`);
+  assert.equal(formatScore('lichtaus', 6.5), '6,5 Punkte');
+  assert.equal(formatScore('ballon', -4), '−4 Punkte');
+  assert.equal(formatScore('truhe', 1), '1 Schloss');
 });

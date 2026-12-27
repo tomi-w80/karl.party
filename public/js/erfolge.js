@@ -64,7 +64,7 @@ export function partie(S, me) {
   change((s) => {
     if (s.neu.includes(key)) return false;
     s.neu = [...s.neu, key].slice(-30);
-    if (S.play === 'freunde') { s.serien++; if (f.place === 1 && !(S.tally?.karl > S.tally?.wir)) s.seriensiege++; return true; }
+    if (S.play === 'freunde') { s.serien++; const T = S.tally, tie = T?.wir !== undefined ? T.wir <= T.karl : T?.rot === T?.blau; if (f.place === 1 && !tie) s.seriensiege++; return true; }
     s.partien++; if (f.place === 1) s.siege++; else s.niederlagen++;
     s.kronen += f.crowns ?? 0; s.taler += f.coins ?? 0; if (!s.welten.includes(S.world)) s.welten.push(S.world);
     return true;

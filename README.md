@@ -3,8 +3,11 @@
 Ein Party-Brettspiel für den Browser. Jeder spielt auf dem eigenen Handy, ohne App und ohne Konto. Ihr würfelt euch über ein 3D-Spielbrett, kauft bei Karl Kronen und tretet nach jeder Runde in einem Minispiel an.
 
 - 2 bis 8 Mitspieler, freie Plätze übernimmt auf Wunsch der Computer
-- 7 Welten mit eigenem Spielbrett und eigenen Ereignissen
-- 19 Minispiele: 5 gibt es überall, 2 nur in der jeweiligen Welt
+- 8 Welten mit eigenem Spielbrett, eigenen Ereignissen und eigenem Verkaufsstand
+- 59 Minispiele: jeder gegen jeden, Team gegen Team, alle gegen einen oder gemeinsam gegen Karl
+- 12 Items, elf Feldtypen und Computergegner in vier Stärken
+- Drei Spielarten: Brettspiel, Teams und freie Minispiele zum Üben
+- Spielstand, Statistik und Erfolge auf dem eigenen Gerät
 - Spielfiguren mit euren Fotos: Selfie, Bild aus der Galerie oder gezeichnetes Gesicht
 - Zuschauer-Ansicht für den Fernseher
 
@@ -99,10 +102,16 @@ Der Datenschutztext beschreibt, was dieses Programm tut. Änderst du das Program
 ## So wird gespielt
 
 1. Einer öffnet einen Raum. Die anderen scannen den QR-Code oder geben den vierstelligen Code ein.
-2. Wer den Raum geöffnet hat, sucht Welt und Rundenzahl aus und startet.
-3. Reihum wird gewürfelt. Wer an Karl vorbeikommt, kann für 20 Taler eine Krone kaufen. Danach zieht Karl um.
-4. Nach jeder Runde folgt ein Minispiel. Gute Plätze bringen Taler.
-5. Am Ende vergibt Karl drei Ehrenkronen. Die meisten Kronen gewinnen, bei Gleichstand zählen die Taler.
+2. Wer den Raum geöffnet hat, sucht Welt, Spielart, Rundenzahl (4 bis 20) und die Stärke der Computergegner aus.
+3. Reihum wird gewürfelt, vorher darfst du ein Item einsetzen. Wer an Karl vorbeikommt, kann für 20 Taler eine Krone kaufen. Danach zieht Karl um.
+4. Nach jeder Runde wird ein Minispiel ausgelost. Der erste Platz bringt 10 Taler, der zweite 5, der dritte 2. Im Team bekommt jeder Sieger 10.
+5. Am Ende vergibt Karl Ehrenkronen. Die meisten Kronen gewinnen, bei Gleichstand zählen die Taler.
+
+**Rot oder Blau:** Das Feld, auf dem du landest, bestimmt deine Farbe. Auf grünen Feldern, Item- und Warp-Feldern wird sie ausgelost. Die Farben entscheiden, wie das Minispiel läuft: zwei gegen zwei, drei gegen einen, oder bei lauter gleichen Farben jeder gegen jeden.
+
+**Spielarten:** Beim Brettspiel geht es um Kronen. Bei „Teams“ spielt Rot gegen Blau eine Reihe von Minispielen, sind alle in einem Team, geht es gemeinsam gegen Karl. Unter „Minispiele“ sucht ihr euch einzelne Spiele aus, das geht über „Üben“ auch allein.
+
+**Später weiterspielen:** Jedes Handy merkt sich den Stand vom Beginn der letzten Runde. Auf der Startseite steht dann „Partie fortsetzen“. Die anderen treten mit dem neuen Code bei und nehmen ihren alten Platz.
 
 **Fotos tauschen:** Tippe in der Lobby auf dein Gesicht oder während der Partie auf deine Anzeige oben. Wer den Raum leitet, kann auch die Bilder der anderen ändern, auch die der Computergegner.
 
@@ -110,25 +119,60 @@ Der Datenschutztext beschreibt, was dieses Programm tut. Änderst du das Program
 
 **Funkloch:** Verbindung weg oder Seite neu geladen? Das Spiel bringt dich an deinen Platz zurück. So lange spielt der Computer für dich.
 
+## Felder
+
+| Feld | Was passiert |
+| --- | --- |
+| Blau | 3 Taler dazu |
+| Rot | 3 Taler weg |
+| Grün | Das Ereignis der jeweiligen Welt |
+| Item | Ein Item wird ausgelost, seltene kommen seltener |
+| Verkaufsstand | Einkaufen, auch im Vorbeigehen. Das Angebot wechselt, manches gibt es zum halben Preis |
+| Warp | Du tauschst den Platz mit jemand anderem |
+| Glück | Etwas Gutes passiert |
+| Pech | Etwas Dummes passiert, ein Schutzschild hilft |
+| Duell | Minispiel gegen jemanden deiner Wahl um 5 Taler |
+| Karl | Karl entscheidet |
+
+## Items
+
+Jeder trägt höchstens drei Items.
+
+| Item | Wirkung | Preis |
+| --- | --- | --- |
+| Pilz | 3 Felder weiter als gewürfelt | 5 |
+| Goldener Pilz | 5 Felder weiter als gewürfelt | 10 |
+| Doppelwürfel | Zweimal würfeln | 8 |
+| Dreifachwürfel | Dreimal würfeln | 15 |
+| Warp-Item | Platz mit jemandem deiner Wahl tauschen | 12 |
+| Goldene Röhre | Ein Feld vor die Krone | 25 |
+| Wunschwürfel | Zahl von 1 bis 10 aussuchen | 15 |
+| Münzmagnet | 5 Taler von jemand anderem | 8 |
+| Schutzschild | Wehrt das nächste Unglück ab | 5 |
+| Fluchwürfel | Jemand würfelt beim nächsten Mal nur 1 bis 3 | 7 |
+| Überraschungsbox | Irgendein anderes Item | 6 |
+| Langfinger | Klaut bis zu 8 Taler | nicht zu kaufen |
+
 ## Welten
 
 | Welt | Besonderheit | Eigene Minispiele |
 | --- | --- | --- |
-| Schrebergarten | Der Maulwurf zieht dich zu einem anderen Loch | Rasen mähen, Maulwurfalarm |
+| Schrebergarten | Der Maulwurf zieht dich zu einem anderen Loch | Rasen mähen, Maulwurfalarm, Karotten-Ernte, Rasenmäher-Rennen, Blumen richtig gießen, Kaninchen fangen, Obst sammeln, Schneckenrennen, Gartenschlauch-Duell, Unkraut entfernen |
 | Nordseeinsel | Alle drei Runden sperrt die Flut den Wattweg, dazu Flaschenpost | Krabbenrennen, Sandbank gesucht |
-| Burg Karlstein | Katapult, und die Zugbrücke kostet Zoll | Kanonenhagel, Turmbau |
+| Burg Karlstein | Katapult, und die Zugbrücke kostet Zoll | Kanonenhagel, Turmbau, Kronenjagd, Ritterturnier, Schatzkammer öffnen, Schloss-Labyrinth, Burgturm erklimmen, Königliches Wettrennen, Goldmünzen sammeln |
 | Karlspitze | Eine Lawine spült alle ins Tal, die weit oben stehen | Schollenschubsen, Riesenslalom |
-| Karl-Orbit | Das Wurmloch tauscht dich mit jemand anderem | Raketenflug, Funkspruch |
+| Karl-Orbit | Das Wurmloch tauscht dich mit jemand anderem | Raketenflug, Funkspruch, Planeten-Rennen, Meteoriten ausweichen, Raketen starten, Weltraum-Schatzsuche, Planeten zuordnen, Schwerelosigkeits-Parcours, Außerirdische fangen, Satelliten reparieren |
 | Karls Jahrmarkt | Die Achterbahn fährt dich ein Stück weiter, am Glücksrad gewinnst oder verlierst du Taler | Autoscooter, Dosenwerfen |
 | Geisterschloss | Ein Gespenst klaut jemandem Taler und bringt sie jemand anderem, zwei Geheimgänge öffnen und schließen sich im Wechsel | Licht aus, Geisterfoto |
+| Dino-Vulkan | Der Vulkan bricht aus und sperrt Felder mit Lava, der Flugsaurier trägt dich fort | Der Boden ist Lava, Eierlauf |
 
-Überall dabei: Talerregen, Heiße Kartoffel, Fahndung, Punktlandung und „Wer ist das?“ mit euren eigenen Fotos.
+Überall dabei: Talerregen, Heiße Kartoffel, Fahndung, Punktlandung, „Wer ist das?“ mit euren eigenen Fotos, Reaktionstest, Hindernisrennen, Gedächtnisspiel, Seilziehen, Farbenspiel, Balance-Spiel, Ballonplatzen, Plattform-Springen, Rhythmusspiel, Eisschollen-Springen, Die Schatztruhe, Das dicke Ei, Einer hält die Tür, Der Lotse und Schloss verteidigen.
 
 ## Datenschutz
 
-Räume, Namen und Fotos liegen nur im Arbeitsspeicher des Servers. Sind alle weg, werden sie nach 15 Minuten gelöscht, ein Neustart löscht sie sofort. Name und Foto merkt sich zusätzlich das eigene Handy fürs nächste Mal. Es gibt keine Datenbank, kein Tracking und keine Anfragen an fremde Server.
+Räume, Namen und Fotos liegen nur im Arbeitsspeicher des Servers. Sind alle weg, werden sie nach 15 Minuten gelöscht, ein Neustart löscht sie sofort. Name und Foto merkt sich zusätzlich das eigene Handy fürs nächste Mal, ebenso Spielstand (ohne Fotos), Statistik, Erfolge und Lautstärke. Es gibt keine Datenbank, kein Tracking und keine Anfragen an fremde Server.
 
-Ein Neustart des Containers beendet deshalb auch laufende Partien.
+Ein Neustart des Containers beendet deshalb auch laufende Partien. Mit „Partie fortsetzen“ geht es danach weiter.
 
 ## Entwickeln
 
@@ -143,16 +187,17 @@ npm test
 Ein bestimmtes Minispiel nach jeder Runde: `KARL_MINIGAME=slalom npm run dev`
 
 ```
-server/   HTTP und WebSocket (index.js), Spielablauf (room.js), Echtzeit-Minispiele (arena.js), Impressum und Datenschutz (legal.js)
+server/   HTTP und WebSocket (index.js), Räume und Minispiel-Ablauf (room.js), Brettspiel (board.js), Computergegner (bots.js),
+          Echtzeit-Minispiele (arena.js, modes.js), Spielstand (save.js), Impressum und Datenschutz (legal.js)
 shared/   Welten (worlds.js) und Spielregeln (rules.js), von Server und Browser genutzt
-public/   Oberfläche: 3D-Brett (board3d.js), Arena (arena3d.js), Shader (shaders.js), Solo-Minispiele (games.js)
+public/   Oberfläche: 3D-Brett (board3d.js), Arena (arena3d.js), Shader (shaders.js), Solo-Minispiele (games.js, spiele-*.js)
           models/ enthält die fertigen 3D-Modelle und Materialien
 tools/    Blender-Skripte, die diese Modelle und Materialien erzeugen
 test/     Automatische Tests
 ```
 
-- **Neue Welt:** Eintrag in `shared/worlds.js` (samt Umgebung `sea`: `water`, `fields` oder `clouds`), Modelle in `tools/blender/modelle.py`, ihre Plätze in `public/js/props.js`, Ereignis in `event()` in `server/room.js`, Musik in `public/js/sound.js`.
-- **Neues Solo-Minispiel:** Eintrag in `MINIGAMES` in `shared/rules.js`, Spiel in `public/js/games.js`, Bild in `gameArt` in `public/js/art.js`, Computergegner in `botSolo()` in `server/room.js`.
+- **Neue Welt:** Eintrag in `shared/worlds.js` (samt Umgebung `sea`: `water`, `fields` oder `clouds`), Modelle in `tools/blender/modelle.py`, ihre Plätze in `public/js/props.js`, Ereignis in `event()` in `server/board.js`, Musik in `public/js/sound.js`.
+- **Neues Solo-Minispiel:** Eintrag in `MINIGAMES` in `shared/rules.js`, Spiel in einer der Dateien `public/js/spiele-*.js` und in `games-neu.js` angemeldet, Bild in `public/js/art-neu.js`, Computergegner in `botSolo()` in `server/room.js`.
 
 ### Modelle und Materialien ändern
 
