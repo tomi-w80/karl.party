@@ -189,6 +189,30 @@ export const WORLDS = [
       { from: [-2, 7], to: [0.5, -7], pts: [[-2.6, 0.7, 3], [-1.6, 1.2, -1.5]], types: 'gibr', label: 'Lavapfad', lava: true },
     ],
   },
+  {
+    id: 'kueche',
+    name: 'Karls Riesenküche',
+    tagline: 'Brokkoli so hoch wie Bäume. Ihr seid klein wie Zuckerwürfel.',
+    eventName: 'Der Toaster',
+    eventHint: 'Er schleudert dich über das Brett. Goldbraun geht es näher zu Karl, verbrannt irgendwohin.',
+    ui: { main: '#d6452f', deep: '#4a1f1a', soft: '#ffe9d6' },
+    sky: ['#f7e3bd', '#f3e2c8'], sun: ['#ffeccd', 3.3],
+    // Statt Rasen liegt eine karierte Tischdecke auf dem Küchentisch.
+    cloth: ['#fbf3e2', '#86b3bd'],
+    ground: '#cfe0dd', high: '#ffffff', side: '#9a6a42',
+    trail: '#fbf6ec', steps: 'kueche/keks',
+    sea: { kind: 'table', colors: ['#c98f56', '#ffffff', '#fff0d8', '#e0b080'], y: -1.25 },
+    path: '#fff7e8',
+    drop: 2.5, noise: 0.22,
+    loop: {
+      pts: [[-12, 0.2, 6.5], [-6.5, 0.1, 8.6], [-1, 0.2, 7.2], [4.5, 0.3, 8.8], [10.5, 0.3, 7.2], [13, 0.5, 1.8],
+        [10.6, 0.8, -2.4], [12.4, 1, -6.6], [7, 1.1, -8.8], [1.5, 0.9, -7], [-4, 0.9, -8.6], [-10, 0.8, -7.8], [-13, 0.5, -2.6], [-10.4, 0.2, 1.6]],
+      types: 'sbegibrbkhebpidebkbwrbeihgbrebdb',
+    },
+    branches: [
+      { from: [4.5, 8.8], to: [1.5, -7], pts: [[4.2, 0.4, 4.6], [3.2, 0.6, 0.6], [3.4, 0.8, -3.4]], types: 'bigrb', label: 'Krümelpfad' },
+    ],
+  },
 ];
 
 export const worldById = (id) => WORLDS.find((w) => w.id === id) || WORLDS[0];

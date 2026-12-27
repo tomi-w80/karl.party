@@ -250,7 +250,8 @@ export class Podium3D {
     const w = worldById(worldId), s = this.scene = new THREE.Scene(), W = new Set(win ?? list.filter((f) => f.place === 1).map((f) => f.pid));
     s.background = sky(...w.sky); this.camera = new THREE.PerspectiveCamera(38, 1, 0.5, 80); this.gross = gross; this.jubel = W.size > 0;
     lights(s, w, 9); this.ready = ready(worldId);
-    const fl = new THREE.Mesh(new THREE.CircleGeometry(40, 40).rotateX(-Math.PI / 2), w.ground ? floorMat({ color: worldId === 'nordsee' || !w.tint ? '#ffffff' : w.tint }, worldId === 'nordsee' ? LAYER.sand : LAYER.grass, 0.5) : floorMat({ color: '#8f82b8' }, LAYER.rock, 0.35)); fl.receiveShadow = true; s.add(fl);
+    const fl = new THREE.Mesh(new THREE.CircleGeometry(40, 40).rotateX(-Math.PI / 2), w.ground ? floorMat({ color: worldId === 'nordsee' || !w.tint ? '#ffffff' : w.tint }, worldId === 'nordsee' ? LAYER.sand : LAYER.grass, 0.5) : floorMat({ color: '#8f82b8' }, LAYER.rock, 0.35)); fl.receiveShadow = true;
+    if (w.sea?.kind === 'table') { const t = surroundings(w); t.position.y = 0; s.add(t); } else s.add(fl);
     const H = [2, 1.35, 0.85], up = team ? list.filter((f) => W.has(f.pid)) : [], down = team ? list.filter((f) => !W.has(f.pid)) : [], row = (n, i, gap, max) => (i - (n - 1) / 2) * Math.min(gap, max / Math.max(1, n));
     s.add(team ? model([part(geo.box, '#ffc21a', [0, 0.6, -0.1], [6.2, 1.2, 1.9]), part(geo.box, '#fff', [0, 1.21, -0.1], [6.3, 0.06, 2]), part(geo.box, '#fff', [0, 0.05, 0.1], [6.8, 0.12, 2.8])])
       : model([part(geo.box, '#ffc21a', [0, H[0] / 2, 0], [1.9, H[0], 1.7]), part(geo.box, '#d5dcea', [-1.95, H[1] / 2, 0.1], [1.9, H[1], 1.6]), part(geo.box, '#e09a5a', [1.95, H[2] / 2, 0.1], [1.9, H[2], 1.6]), part(geo.box, '#fff', [0, 0.05, 0.1], [6.4, 0.12, 2.4])]));

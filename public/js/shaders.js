@@ -150,8 +150,24 @@ export function dissolve(m, amount) {
 // ---------- Gelände ----------
 const L = { grass: 1, sand: 2, rock: 3, snow: 4, path: 5, stone: 6, crop: 12, planks: 13, water: 14, metal: 16 };
 const CLOUD = (k) => `diffuseColor.rgb *= 1.0 - ${k} * ss( 0.5, 0.75, texture2D( uNoise, vW.xz * 0.014 + uTime * vec2( 0.005, 0.0025 ) ).g );`;
+/** Tischdecke: kariertes Leinen, auf dem Weg liegt verstreutes Mehl. */
+const clothMat = (w) => extend(std(), `land-${w.id}`, {
+  vpars: 'attribute float aPath; varying float vPath;', vert: 'vPath = aPath;',
+  uniforms: { uHell: { value: new THREE.Color(w.cloth[0]) }, uKaro: { value: new THREE.Color(w.cloth[1]) } }, pars: 'varying float vPath; uniform vec3 uHell, uKaro; vec4 kRel; vec2 kUv;',
+  color: `vec2 p = vW.xz; vec4 n1 = texture2D( uNoise, p * 0.045 ), n2 = texture2D( uNoise, p * 0.23 );
+    // Karo aus zwei Streifenrichtungen, wo sie sich kreuzen, ist es doppelt so kräftig
+    vec2 q = p * 0.42, w = fwidth( q ) + 0.012, k = abs( fract( q ) - 0.5 ), s = ss( 0.25 - w, 0.25 + w, k ), fd = 0.86 + 0.14 * step( 0.5, fract( p.yx * 9.0 ) );
+    vec3 c = mix( uHell, uKaro, dot( s * fd, vec2( 0.46 ) ) ); vec2 li = ss( 0.012 + w, vec2( 0.012 ), abs( k - 0.02 ) ); c = mix( c, uKaro * 0.86, max( li.x, li.y ) * 0.4 );
+    kUv = p * 1.3; vec3 tx = texture( uAlb, vec3( kUv, 10.0 ) ).rgb; float lu = dot( tx, vec3( 0.34 ) ); c *= 0.8 + 0.32 * lu; c *= 0.9 + 0.2 * n1.r; kRel = texture( uRel, vec3( kUv, 10.0 ) ); kRel.xy = mix( vec2( 0.5 ), kRel.xy, 0.45 );
+    float m = 1.0 - ss( 0.35, 1.25, vPath + ( n2.r - 0.5 ) * 1.5 ); m = max( m, ss( 0.66, 0.8, n2.g ) * ( 1.0 - ss( 1.0, 2.3, vPath ) ) * 0.7 );
+    c = mix( c, texture( uAlb, vec3( p * 0.7, 4.0 ) ).rgb * vec3( 1.02, 0.985, 0.93 ), m * 0.93 ); kRel = mix( kRel, texture( uRel, vec3( p * 0.7, 4.0 ) ), m );
+    diffuseColor.rgb = c;`,
+  bump: 'normal = kBump( normal, kUv, kRel.xy * 2.0 - 1.0, 0.8 );', rough: 'roughnessFactor = 0.95;',
+  light: 'float kAo = 0.84 + 0.16 * ss( 0.0, 1.2, vPath ); reflectedLight.indirectDiffuse *= kAo;',
+});
 /** Mischt Rasen, Sand, Weg, Fels und Schnee nach Neigung, Höhe und Abstand zum Weg. */
 export function terrainMat(w) {
+  if (w.cloth) return clothMat(w);
   const sand = w.id === 'nordsee', g = w.tint || '#ffffff';
   return extend(std(), `land-${w.id}`, {
     vpars: 'attribute float aPath; varying float vPath; varying vec3 vN;', vert: 'vPath = aPath; vN = normal;',
@@ -199,6 +215,10 @@ const SEA = {
     vec3 c = texture( uAlb, vec3( tu, lay ) ).rgb; if ( lay < 2.0 ) c = mix( c, texture( uAlb, vec3( p.yx * 0.13, 1.0 ) ).rgb, 0.4 ); kR2 = texture( uRel, vec3( tu, lay ) );
     c *= h < 0.45 ? mix( uA, uB, h * 2.2 ) : h < 0.72 ? uC : uD; c *= 0.8 + 0.4 * n0.r; float e = min( min( f.x, g.x - f.x ), min( f.y, g.y - f.y ) ) + ( n1.r - 0.5 ) * 0.7; vec3 hd = texture( uAlb, vec3( p * 0.5, 1.0 ) ).rgb;
     c = mix( hd * vec3( 0.62, 0.72, 0.5 ), c, ss( 0.25, 0.65, e ) ); c *= mix( 0.5, 1.0, ss( 0.0, 1.6, depth ) ); kUv = tu;`,
+  // Küchentisch: breite geölte Bohlen, dicht an der Decke liegt ihr Schatten
+  table: `vec2 q = p.yx * vec2( 0.055, 0.13 ); float pl = floor( q.y ), h = fract( sin( pl * 91.7 ) * 437.58 ), fy = fract( q.y ); vec2 tu = vec2( p.x * 0.17 + h * 3.0, p.y * 0.05 + h * 7.0 );
+    vec3 c = texture( uAlb, vec3( tu, 7.0 ) ).rgb; kR2 = texture( uRel, vec3( tu, 7.0 ) ); c *= mix( uA, uD, h ) * ( 0.82 + 0.36 * n0.r ); c *= 0.45 + 0.55 * ss( 0.0, 0.018 + far * 0.0006, min( fy, 1.0 - fy ) );
+    c *= mix( 0.4, 1.0, ss( 0.0, 0.75, depth ) ); kUv = tu;`,
   // Wolkenmeer: weiche Ballen, von der Sonnenseite beleuchtet
   clouds: `vec2 dr = uTime * vec2( 0.0028, 0.0009 ); vec2 l = vec2( -0.012, 0.013 );
     #define KD( q ) ( texture2D( uNoise, ( q ) * 0.016 + dr ).r * 0.62 + texture2D( uNoise, ( q ) * 0.043 - dr * 1.4 ).g * 0.28 + texture2D( uNoise, ( q ) * 0.12 + dr ).r * 0.1 )
@@ -215,8 +235,8 @@ export function seaMat(kind, colors, haze, { hm = null, floes = 0, opacity = nul
     color: `vec2 p = vW.xz; kUv = p; float far = length( cameraPosition - vW ), depth = 9.0, kA = 1.0; kFar = far; vec4 n0 = texture2D( uNoise, p * 0.018 ), n1 = texture2D( uNoise, p * 0.12 );
       ${hm ? 'vec2 hu = p / uArea.xy + 0.5; if ( hu.x > 0.0 && hu.x < 1.0 && hu.y > 0.0 && hu.y < 1.0 ) depth = vW.y - texture2D( uMap, ( hu * ( uArea.zw - 1.0 ) + 0.5 ) / uArea.zw ).r; depth = mix( depth, 9.0, ss( 0.36, 0.47, max( abs( hu.x - 0.5 ), abs( hu.y - 0.5 ) ) ) );' : ''}
       ${floes ? `for ( int i = 0; i < ${floes}; i ++ ) depth = min( depth, ( length( p - uFloe[ i ].xy ) - uFloe[ i ].z ) * 0.8 );` : ''}
-      ${SEA[kind]} diffuseColor = vec4( c, ${opacity ?? 'kA'} ); ${kind === 'clouds' ? '' : CLOUD('0.16')}`,
-    bump: water ? 'normal = normalize( ( viewMatrix * vec4( kNor, 0.0 ) ).xyz );' : kind === 'fields' ? 'normal = kBump( normal, kUv, kR2.xy * 2.0 - 1.0, 0.8 );' : '',
+      ${SEA[kind]} diffuseColor = vec4( c, ${opacity ?? 'kA'} ); ${['clouds', 'table'].includes(kind) ? '' : CLOUD('0.16')}`,
+    bump: water ? 'normal = normalize( ( viewMatrix * vec4( kNor, 0.0 ) ).xyz );' : ['fields', 'table'].includes(kind) ? 'normal = kBump( normal, kUv, kR2.xy * 2.0 - 1.0, 0.8 );' : '',
     rough: water ? 'roughnessFactor = 0.9;' : '',
     out: `${water ? `vec3 kV = normalize( cameraPosition - vW ), kR = reflect( - kV, kNor ); kR.y = abs( kR.y ); float kF = 0.03 + 0.97 * pow( 1.0 - saturate( dot( kNor, kV ) ), 5.0 ), kSp = pow( saturate( dot( kR, uSun ) ), 220.0 );
       outgoingLight = mix( outgoingLight, kEnv( kR ), saturate( kF * 1.25 ) * ( 1.0 - kFoam ) ) + uSunCol * kSp * 2.6 * ( 1.0 - kFoam );` : ''}
@@ -229,7 +249,7 @@ export function seaMat(kind, colors, haze, { hm = null, floes = 0, opacity = nul
 /** Umgebung einer Welt als große Fläche. */
 export function surroundings(w, hm = null) {
   const s = w.sea, m = new THREE.Mesh(new THREE.CircleGeometry(260, 40).rotateX(-Math.PI / 2), seaMat(s.kind, s.colors, w.sky[1], { hm }));
-  m.position.y = s.y; m.receiveShadow = s.kind === 'fields';
+  m.position.y = s.y; m.receiveShadow = ['fields', 'table'].includes(s.kind);
   return m;
 }
 /** Weltraum: Staubwolken und Sterne verschiedener Helligkeit. */

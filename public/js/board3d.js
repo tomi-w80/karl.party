@@ -28,9 +28,10 @@ export class Board3D {
     this.sun = lights(this.scene, w, 20); this.ready = Promise.all([ready(worldId), load(`stand_${worldId}`)]);
     this.anim = []; this.pawns = new Map(); this.t = 0;
     this.rand = rng(worldId.length * 977 + 13);
+    const places = this.stallPlaces();
     if (w.ground) this.terrain(); else this.scene.add(nebula());
-    this.tiles(); this.stalls();
-    decorate[worldId]({ scene: this.scene, rand: this.rand, height: (x, z) => this.height(x, z), spots: (n, o) => this.spots(n, o), carpet: (n, o) => this.carpet(n, o), keep: (...list) => { this.used = [...this.stallAt, ...list]; }, anim: this.anim, board: Object.assign(this.board, { crater: null, rage: null }), w, doors: this.doors = [] });
+    this.tiles(); this.stalls(places);
+    decorate[worldId]({ scene: this.scene, rand: this.rand, height: (x, z) => this.height(x, z), spots: (n, o) => this.spots(n, o), carpet: (n, o) => this.carpet(n, o), keep: (...list) => { this.used = [...this.stallAt, ...list]; }, anim: this.anim, board: Object.assign(this.board, { crater: null, rage: null, toaster: null }), w, doors: this.doors = [] });
     this.crater = this.board.crater; this.volcano = this.board.rage;
     this.crown = new THREE.Group();
     this.crownM = new THREE.Group(); const gold = prop('allgemein/krone'); gold.scale.setScalar(1.7); this.crownM.add(gold);
@@ -57,6 +58,7 @@ export class Board3D {
     const inside = this.isInside(x, z);
     const n = (Math.sin(x * 0.9 + z * 0.5) + Math.sin(z * 1.1 - x * 0.4)) * 0.5 * this.w.noise * smooth(1.2, 3, d);
     let h = y - 0.09 + n - (inside ? 0 : smooth(1.6, 4.2, d) * (this.w.drop + Math.max(0, y)));
+    if (this.pads) for (const q of this.pads) { const e = Math.hypot(q.x - x, q.z - z); if (e < 3) h = q.y + (h - q.y) * smooth(1.7, 3, e); }
     // Unter einem Feld bleibt der Boden flach, damit er am Hang nicht durch die Scheibe stößt.
     for (const q of this.board.nodes) { const e = Math.hypot(q.x - x, q.z - z); if (e < 2) h = Math.min(h, q.y - 0.09 + Math.max(0, e - 1.35) * 1.4); }
     return { y: h, d };
@@ -151,7 +153,7 @@ export class Board3D {
         steps.push({ x: b[0], y: b[1], z: b[2], b: ci });
       }
     });
-    this.scene.add(crowd('allgemein/trittstein', steps.map((q, i) => ({ ...q, y: q.y + (space ? 0.02 : -0.045), r: i * 1.9, s: 0.85 + ((i * 7) % 5) * 0.09 })), { shadow: space }));
+    this.scene.add(crowd(this.w.steps ?? 'allgemein/trittstein', steps.map((q, i) => ({ ...q, y: q.y + (space ? 0.02 : this.w.steps ? -0.02 : -0.045), r: i * 1.9, s: 0.85 + ((i * 7) % 5) * 0.09 })), { shadow: space }));
     if (space) this.scene.add(crowd('weltraum/scholle', nodes.map((n, i) => ({ x: n.x, y: n.y, z: n.z, r: i * 1.7, s: 1 })), { shadow: false }));
     // Wegweiser an jeder Abzweigung
     for (const n of nodes) if (n.next.length > 1) {
@@ -234,7 +236,7 @@ export class Board3D {
     this.chase = g; this.haunt = () => { this.scene.remove(g); this.chase = null; const i = this.anim.indexOf(f); if (i >= 0) this.anim.splice(i, 1); this.haunt = null; };
     this.anim.push(f);
   }
-  derail(a) { if (a?.bird) { this.scene.remove(a.bird.g); a.bird = null; } if (!a?.track) return; this.scene.remove(a.track); a.track.traverse((o) => { if (o.isMesh && o !== a.car) { o.geometry.dispose(); o.material.dispose(); o.dispose?.(); } }); a.track = null; }
+  derail(a) { if (a?.brot) { this.scene.remove(a.brot); a.brot = null; this.board.toaster?.ruhe(); } if (a?.bird) { this.scene.remove(a.bird.g); a.bird = null; } if (!a?.track) return; this.scene.remove(a.track); a.track.traverse((o) => { if (o.isMesh && o !== a.car) { o.geometry.dispose(); o.material.dispose(); o.dispose?.(); } }); a.track = null; }
   setCrown(id) {
     const n = this.board.nodes[id];
     this.crownAt = id; this.crown.visible = true; this.crown.position.set(n.x, n.y, n.z); this.crownPop = 0;
@@ -287,7 +289,7 @@ export class Board3D {
       return;
     }
     if (!a.from) { a.from = r.position.clone(); a.t = 0; if (a.to !== undefined) { const nd = this.board.nodes[a.to]; a.goal = new THREE.Vector3(nd.x, nd.y + 0.16, nd.z); } else a.goal = this.slot(w, n); }
-    const dur = { hop: 0.3, catapult: 1.3, slide: 1.4, wave: 1.3, coaster: 2.4, ptero: 2.7 }[a.k] ?? 1.2;
+    const dur = { hop: 0.3, catapult: 1.3, slide: 1.4, wave: 1.3, coaster: 2.4, ptero: 2.7, toast: 4.2, toastschwarz: 4.2 }[a.k] ?? 1.2;
     a.t += (dt / dur) * (w.q.length > 2 ? 1.6 : 1);
     const f = Math.min(1, a.t);
     if (a.k === 'hop') {
@@ -304,6 +306,7 @@ export class Board3D {
       a.car.position.copy(p); a.car.lookAt(p.clone().add(q)); r.position.copy(p); r.position.y += 0.28; w.body.rotation.z = -q.y * 0.25 * Math.sign(q.x || 1);
       if (Math.random() < 0.3) this.burst.fire(p.x, p.y, p.z, { n: 1, colors: ['#ffe2a0', '#ff7a1a'], v: 1.5, up: 2, size: 0.1, life: 0.5 });
     } else if (a.k === 'ptero') this.carry(w, a, f, dt);
+    else if (a.k === 'toast' || a.k === 'toastschwarz') this.toast(w, a, f, dt);
     else if (a.k === 'warp') { // auflösen und am Ziel wieder zusammensetzen
       const down = f < 0.5, k = down ? 1 - f * 2 : (f - 0.5) * 2;
       r.position.copy(down ? a.from : a.goal); r.position.y += (1 - k) * 0.6; w.gone.value = 1.02 * (1 - k); w.hat.scale.setScalar(Math.max(0.01, k));

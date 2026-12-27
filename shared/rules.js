@@ -149,6 +149,9 @@ export const MINIGAMES = {
   // Dino-Vulkan
   lava: { name: 'Der Boden ist Lava', kind: 'arena', modes: 'f', dur: 60, world: 'dino', unit: 'leben', btn: 'Hopser', how: 'Jede Platte bröckelt, sobald du draufstehst. Mit dem Knopf hüpfst du über Lücken. Nach einer Weile tauchen Platten wieder auf.', control: 'Ziehen zum Laufen, Knopf zum Hüpfen' },
   eierlauf: { name: 'Eierlauf', kind: 'solo', modes: 'fto', dur: 40, world: 'dino', bot: [50, 185], how: 'Führ den Löffel mit dem Finger den Weg entlang. Ruckelst du zu sehr, rollt das Dino-Ei herunter.', control: 'Ruhig ziehen', score: { dir: 'desc', min: 0, max: 400, unit: 'Meter' } },
+  // Karls Riesenküche
+  pfannkuchen: { name: 'Pfannkuchen wenden', kind: 'solo', modes: 'fto', dur: 40, world: 'kueche', bot: [55, 165], how: 'Wisch nach oben, sobald der Rand goldbraun ist. Zweimal wenden, dann ist er fertig. Zu früh ist er blass, zu spät verbrannt.', control: 'Nach oben wischen', score: { dir: 'desc', min: 0, max: 320, unit: 'Punkte' } },
+  burger: { name: 'Burger bauen', kind: 'solo', modes: 'fto', dur: 50, world: 'kueche', bot: [8, 32], how: 'Merk dir die Bestellung und stapel sie von unten nach oben. Jede richtige Bestellung wird länger.', control: 'Tippen', score: { dir: 'desc', min: 0, max: 140, unit: 'Zutaten' } },
 };
 
 /** Plattenfarben im Farbenspiel. */
@@ -188,7 +191,7 @@ export function modeName(mode, teams = {}) {
 const zahl = (n) => String(n).replace('.', ',').replace('-', '−');
 const plain = (n, one, many) => (n === 1 ? `1 ${one}` : `${zahl(n)} ${many}`);
 const komma = (v, d) => v.toFixed(d).replace('.', ',');
-const ONE = { Punkte: 'Punkt', Steine: 'Stein', Signale: 'Signal', Lücken: 'Lücke', Paare: 'Paar', Schollen: 'Scholle', Planeten: 'Planet', Ringe: 'Ring', Kabel: 'Kabel', Riegel: 'Riegel', Meter: 'Meter' };
+const ONE = { Punkte: 'Punkt', Steine: 'Stein', Signale: 'Signal', Lücken: 'Lücke', Paare: 'Paar', Schollen: 'Scholle', Planeten: 'Planet', Ringe: 'Ring', Kabel: 'Kabel', Riegel: 'Riegel', Meter: 'Meter', Zutaten: 'Zutat' };
 export function formatScore(gameId, s) {
   const g = MINIGAMES[gameId];
   if (s === null || s === undefined) return 'nicht dabei';

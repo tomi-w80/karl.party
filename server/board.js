@@ -451,11 +451,25 @@ export const boardFlow = {
       const others = this.players.filter((q) => q !== p && q.pos !== p.pos);
       if (others.length) await this.swap(p, pick(others));
       else { this.say('Alle stehen hier. Das Wurmloch zuckt mit den Schultern.'); await this.sleep(1700); }
+    } else if (w.id === 'kueche') {
+      await this.toaster(p);
     } else if (w.id === 'dino') {
       const spots = [...new Set(this.players.filter((q) => q !== p && q.pos !== p.pos).map((q) => q.pos))];
       if (spots.length) { const to = pick(spots); this.ev('tele', { pid: p.id, to, style: 'ptero' }); p.pos = to; this.sync(); await this.sleep(3000); }
       else { this.say('Er dreht eine Runde und findet niemanden. Als Entschuldigung gibt es 5 Taler.'); this.coins(p, 5); this.sync(); await this.sleep(1900); }
     }
+  },
+
+  /** Der Toaster: Goldbraun landet man zwei bis sechs Felder vor Karl, verbrannt irgendwo. Direkt bei Karl landet niemand. */
+  async toaster(p, golden = randomInt(10) < 6) {
+    const free = this.board.nodes.filter((n) => n.id !== p.pos && n.id !== this.crown), near = free.filter((n) => { const d = distance(this.board, n.id, this.crown); return d >= 2 && d <= 6; });
+    const gold = golden && near.length > 0, to = pick(gold ? near : free).id;
+    p.pos = to;
+    this.ev('tele', { pid: p.id, to, style: gold ? 'toast' : 'toastschwarz' });
+    this.sync();
+    await this.sleep(2200);
+    this.say(gold ? 'Pling! Goldbraun. Das ging in die richtige Richtung.' : 'Pling! Verbrannt. Mal sehen, wo das endet.');
+    await this.sleep(2500);
   },
 
   /** Achterbahn: vier bis acht Felder weiter. Wäre man an Karl vorbei, hält sie kurz vor ihm. */

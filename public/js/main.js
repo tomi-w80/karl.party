@@ -354,7 +354,7 @@ function onEvent(m) {
     case 'item': if (!m.quiet) flyIcon(m.pid, itemIcon[m.item]); return sfx('item');
     case 'use': if (mein) zaehle('items'); flyIcon(m.pid, itemIcon[m.item]); return sfx('whoosh');
     case 'sad': return sfx('bad');
-    case 'tele': v?.tele(m.pid, m.to, m.style); if (['tunnel', 'warp', 'catapult', 'coaster', 'ptero'].includes(m.style)) v?.follow(m.pid); return sfx(m.style === 'ptero' ? 'ptero' : m.style === 'wave' || m.style === 'slide' ? 'wave' : m.style === 'catapult' ? 'boom' : 'whoosh');
+    case 'tele': v?.tele(m.pid, m.to, m.style); if (['tunnel', 'warp', 'catapult', 'coaster', 'ptero', 'toast', 'toastschwarz'].includes(m.style)) v?.follow(m.pid); return sfx(m.style === 'ptero' ? 'ptero' : m.style.startsWith('toast') ? 'toaster' : m.style === 'wave' || m.style === 'slide' ? 'wave' : m.style === 'catapult' ? 'boom' : 'whoosh');
     case 'rad': return luckyWheel(m, mein ? 'Du drehst das Glücksrad' : `${p.name} dreht das Glücksrad`);
     case 'tide': v?.overview(true); later(2400, () => v?.overview(false)); return sfx('wave');
     case 'gang': { const n = v?.board.nodes.find((q) => q.branch === m.open); if (n) v.look(n.id); return sfx('knarr'); }

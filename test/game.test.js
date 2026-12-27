@@ -367,6 +367,18 @@ test('Dino-Vulkan: Der Ausbruch sperrt Felder für genau eine Runde', async () =
   r.round = 4; await r.volcano(); assert.deepEqual(r.hot, []); r.destroy();
 });
 
+test('Riesenküche: Goldbraun landet man kurz vor Karl, verbrannt irgendwo, aber nie auf der Krone', async () => {
+  const { r, p, log } = quiet('kueche'), q = p[0], events = r.board.nodes.filter((n) => n.type === 'event');
+  assert.ok(events.length >= 3);
+  for (let k = 0; k < 80; k++) {
+    const from = events[k % events.length].id; q.pos = from; q.coins = 30; r.placeCrown(); log.length = 0; await r.toaster(q, k % 2 === 0);
+    const e = log.find((m) => m.k === 'tele' || m.style); assert.equal(e.style, k % 2 ? 'toastschwarz' : 'toast'); assert.equal(e.to, q.pos);
+    assert.notEqual(q.pos, r.crown); assert.notEqual(q.pos, from); assert.equal(q.coins, 30);
+    if (k % 2 === 0) { const d = distance(r.board, q.pos, r.crown); assert.ok(d >= 2 && d <= 6, `Abstand ${d}`); }
+  }
+  r.destroy();
+});
+
 test('Minispiele wiederholen sich erst, wenn alle dran waren', () => {
   const { r } = quiet(), seen = [], n = gamesForWorld('garten').filter((id) => playable(id, 'f', 4)).length;
   for (let i = 0; i < n; i++) { const { id } = r.pickGame('f', 4); seen.push(id); r.played[id] = (r.played[id] ?? 0) + 1; r.lastGame = id; }

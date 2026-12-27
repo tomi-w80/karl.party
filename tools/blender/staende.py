@@ -116,9 +116,28 @@ def stand_dino():
     h = mensch('#b97a52', '#c9b07a', None, '#2e1f18', None, True, '#b83a2a'); hut(h, 'tropen', '#e4d2a0'); return m, h
 
 
+def stand_kueche():
+    """Eine Tortenschachtel als Theke, Kochlöffel als Pfosten, ein Geschirrtuch als Dach."""
+    seed(329); m = Modell()
+    for sg in (-1, 1):
+        for y, h in ((-0.5, 1.95), (0.5, 2.2)): m.rohr([(sg * 0.88, y, 0), (sg * 0.88, y, h - 0.1)], 0.042, 'holz', '#cfa066', 8); m.ball((sg * 0.88, y, h + 0.05), (0.11, 0.05, 0.17), 'holz', '#cfa066', 2)
+    markise(m, '#d9534a', '#fbf6ea'); m.box((0, -0.47, 0.38), (1.72, 0.36, 0.68), 'glatt', '#8fcfc4', b=0.02); m.box((0, -0.47, 0.76), (1.9, 0.44, 0.08), 'holz', '#d9ac72', b=0.015)
+    for i in range(9): m.ball((-0.8 + i * 0.2, -0.66, 0.68), (0.1, 0.02, 0.09), 'glatt', '#fbf6ea', 2)
+    m.rohr([(-0.86, -0.665, 0.3), (0.86, -0.665, 0.3)], 0.025, 'glatt', '#d9534a', 6)
+    for i, (t, g) in enumerate((('#f7a8c4', '#d9534a'), ('#fff3dc', '#5a3018'), ('#a8dcf0', '#f2c14e'))):  # Törtchen
+        x = -0.68 + i * 0.26; m.dreh([(0, 0), (0.075, 0), (0.105, 0.11), (0, 0.11)], (x, -0.5, 0.8), 'glatt', g, 14, falten=0.1, nf=10); m.dreh(rund([(0.12, 0.1), (0.125, 0.15), (0.08, 0.21), (0.04, 0.27), (0, 0.29)], 2), (x, -0.5, 0.8), 'glatt', t, 14); m.ball((x, -0.5, 1.11), 0.032, 'glatt', '#c4162a', 2)
+    m.dreh([(0, 0), (0.17, 0), (0.17, 0.02), (0, 0.02)], (0.2, -0.49, 0.8), 'glatt', '#fbf6ea', 20)
+    for i in range(3): m.dreh([(0.05, 0), (0.11, 0.0), (0.13, 0.03), (0.11, 0.06), (0.05, 0.06), (0.035, 0.03), (0.05, 0)], (0.2 + (i - 1) * 0.02, -0.49, 0.82 + i * 0.062), 'glatt', ('#e58ab0', '#7a4524', '#f2d06a')[i], 18)
+    m.dreh([(0, 0), (0.13, 0), (0.15, 0.03), (0.15, 0.25), (0.12, 0.29), (0, 0.29)], (0.65, -0.48, 0.8), 'glatt', '#dfeef4', 16); [m.ball((0.65 + uni(-0.09, 0.09), -0.48 + uni(-0.09, 0.09), 1.1 + uni(0, 0.05)), 0.045, 'glatt', BUNT[i % 6], 1) for i in range(12)]
+    h = mensch('#e6b08c', '#fbf8f0', '#d9534a', '#7a4a2a', None, False, '#d9534a'); h.dreh([(0.175, 0), (0.19, 0), (0.19, 0.15), (0.18, 0.16)], (0, 0.01, 1.54), 'glatt', '#ffffff', 22)
+    guss(h, [(0, 0.02, 1.8, 0.2, 0.2, 0.12)] + [(x, y + 0.02, 1.8, 0.13, 0.13, 0.12) for x, y in ((0.15, 0), (0.05, 0.14), (-0.12, 0.09), (-0.12, -0.09), (0.05, -0.14))], '#ffffff', 0.03, 2, 700)
+    for sg in (-1, 1): h.rohr([(0, -0.19, 1.335), (sg * 0.06, -0.185, 1.33), (sg * 0.11, -0.155, 1.355)], [0.013, 0.014, 0.004], 'rinde', '#7a4a2a', 6)
+    return m, h
+
+
 def paar(f):
     def bau(): m, h = f(); return {'stand': m.fertig(0.75, 0.7, strahlen=22), 'haendler': h.fertig(0.6, 0.5, False, 22)}
     return bau
 
 
-STAENDE = {f'stand_{k}': paar(v) for k, v in dict(garten=stand_garten, nordsee=stand_nordsee, burg=stand_burg, alpen=stand_alpen, weltraum=stand_weltraum, jahrmarkt=stand_jahrmarkt, geister=stand_geister, dino=stand_dino).items()}
+STAENDE = {f'stand_{k}': paar(v) for k, v in dict(garten=stand_garten, nordsee=stand_nordsee, burg=stand_burg, alpen=stand_alpen, weltraum=stand_weltraum, jahrmarkt=stand_jahrmarkt, geister=stand_geister, dino=stand_dino, kueche=stand_kueche).items()}

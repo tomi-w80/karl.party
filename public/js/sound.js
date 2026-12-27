@@ -73,6 +73,8 @@ const FX = {
   knack: () => { noise(0.09, { f: 2800, vol: 0.45, type: 'highpass' }); noise(0.25, { at: 0.09, f: 700, to: 200, vol: 0.4 }); },
   fall: () => tone(1500, 0.75, { vol: 0.16, type: 'sine', to: 240 }),
   wurf: () => { tone(120, 0.16, { to: 55, vol: 0.5, type: 'sine' }); noise(0.09, { f: 1500, to: 400, vol: 0.4 }); for (const [i, a] of [0.2, 0.34, 0.43].entries()) { tone(150 + i * 40, 0.07, { at: a, to: 80, vol: 0.3 - i * 0.07, type: 'sine' }); noise(0.05, { at: a, f: 1300, vol: 0.2 - i * 0.05 }); } },
+  toaster: () => { tone(210, 0.07, { to: 120, vol: 0.35, type: 'square' }); for (let i = 0; i < 9; i++) tone(1500, 0.03, { at: 0.95 + i * 0.12, vol: 0.09, type: 'square' }); tone(2093, 0.5, { at: 2.12, vol: 0.24, type: 'sine' }); tone(160, 0.28, { at: 2.12, to: 760, vol: 0.32, type: 'triangle' }); noise(0.5, { at: 2.14, f: 400, to: 3200, vol: 0.2, type: 'bandpass' }); },
+  brutzel: () => noise(0.45, { f: 5200, to: 3800, vol: 0.14, type: 'highpass' }),
   shop: () => seq([1319, 1047, 1319, 1568], 0.08, { vol: 0.16, type: 'sine', len: 0.25 }),
   kasse: () => { noise(0.05, { f: 3000, vol: 0.3, type: 'highpass' }); seq([1568, 2093], 0.09, { vol: 0.2, type: 'square', len: 0.2 }); },
   schild: () => { seq([880, 1175, 1760], 0.05, { vol: 0.22, type: 'sine', len: 0.4 }); noise(0.25, { f: 5000, vol: 0.12, type: 'highpass' }); },
@@ -106,6 +108,7 @@ const MOOD = {
   geister: { root: 57, bpm: 88, scale: [0, 2, 3, 5, 7, 8, 11], prog: [0, 5, 3, 4], lead: 'triangle', waltz: true },
   jahrmarkt: { root: 64, bpm: 138, scale: [0, 2, 4, 5, 7, 9, 11], prog: [0, 4, 0, 3], lead: 'square', waltz: true },
   dino: { root: 55, bpm: 108, scale: [0, 2, 3, 5, 7, 9, 10], prog: [0, 0, 3, 6], lead: 'square', drum: true },
+  kueche: { root: 63, bpm: 120, scale: [0, 2, 4, 5, 7, 9, 11], prog: [0, 5, 1, 4], lead: 'square' },
   sieger: { root: 60, bpm: 132, scale: [0, 2, 4, 5, 7, 9, 11], prog: [0, 3, 0, 4], lead: 'square', drum: true },
   weltraum: { root: 58, bpm: 96, scale: [0, 2, 3, 5, 7, 8, 10], prog: [0, 5, 2, 6], lead: 'triangle' },
 };

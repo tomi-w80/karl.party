@@ -70,9 +70,9 @@ export const Beiwerk = {
   },
 
   // ---------- Verkaufsstände ----------
-  stalls() {
-    const { nodes, curves } = this.board, id = `stand_${this.worldId}`; this.stallAt = []; this.stallList = new Map();
-    const pts = curves.flat().filter((_, i) => i % 6 === 0);
+  /** Sucht die Plätze der Stände, bevor das Gelände entsteht, damit der Boden darunter eben wird. */
+  stallPlaces() {
+    const { nodes, curves } = this.board, pts = curves.flat().filter((_, i) => i % 6 === 0), out = [];
     for (const n of nodes) if (n.type === 'shop') {
       let best = -99, at;
       for (let r = 2; r < 2.7; r += 0.3) for (let k = 0; k < 28; k++) {
@@ -81,7 +81,14 @@ export const Beiwerk = {
         const slope = this.w.ground ? Math.max(0, n.y - this.height(x, z) - 0.3) : 0, s = d + way * 1.6 - Math.sin(a) * 0.9 - slope * 3 - r * 0.3;
         if (s > best) { best = s; at = [x, z]; }
       }
-      const [x, z] = at, g = new THREE.Group(), y = this.w.ground ? this.height(x, z) : n.y - 0.05, man = prop(`${id}/haendler`);
+      out.push({ n, x: at[0], z: at[1], y: this.w.ground ? this.height(...at) : n.y - 0.05 });
+    }
+    this.pads = this.w.ground ? out : null; return out;
+  },
+  stalls(places) {
+    const id = `stand_${this.worldId}`, pts = this.board.curves.flat().filter((_, i) => i % 6 === 0); this.stallAt = []; this.stallList = new Map();
+    for (const { n, x, z, y } of places) {
+      const g = new THREE.Group(), man = prop(`${id}/haendler`);
       if (!this.w.ground) { const s = prop('weltraum/scholle', { shadow: false }); s.scale.setScalar(1.95); g.add(s); }
       const turn = Math.max(-0.95, Math.min(0.95, Math.atan2(n.x - x, n.z - z))), side = [1, -1].map((s) => { const px = x + Math.cos(turn) * s * 1.35, pz = z - Math.sin(turn) * s * 1.35 + 0.3; return { s, px, pz, d: Math.min(...pts.map((p) => Math.hypot(p[0] - px, p[2] - pz))) }; }).sort((a, b) => b.d - a.d)[0], y1 = this.w.ground ? this.height(side.px, side.pz) - y : 0;
       g.add(prop(`${id}/stand`), man); man.position.set(side.s * 1.35, y1, 0.3); g.position.set(x, y, z); g.rotation.y = turn; this.scene.add(g); this.stallAt.push([side.px, side.pz, 0.9]);
@@ -136,6 +143,23 @@ export const Beiwerk = {
     r.position.lerpVectors(a.from, a.goal, e); r.position.y += Math.sin(e * PI) * 4.6;
     b.g.position.copy(r.position); b.g.position.y += 2.35 + smooth(0.2, 0, f) * 6 + smooth(0.88, 1, f) * 5; const off = smooth(0.2, 0, f) * -7 + smooth(0.88, 1, f) * 5; b.g.position.x += Math.sin(dir) * off; b.g.position.z += Math.cos(dir) * off;
     b.g.rotation.set(0, dir, 0); w.body.rotation.z = f > 0.2 && f < 0.88 ? Math.sin(b.t * 7) * 0.22 : 0;
+  },
+
+  /** Der Toaster verschluckt die Figur, röstet kurz und schießt sie auf einer Toastscheibe zum Ziel. */
+  toast(w, a, f, dt) {
+    const r = w.root, T = this.board.toaster, burnt = a.k === 'toastschwarz', IN = 0.2, UP = 0.5; if (!T) { r.position.lerpVectors(a.from, a.goal, f); r.position.y += Math.sin(f * PI) * 6; return; }
+    if (f < IN) { const e = f / IN; r.position.lerpVectors(a.from, T.slot, e); r.position.y += Math.sin(e * PI) * 2.6; w.body.rotation.z = e * PI * 2; return; }
+    if (f < UP) {
+      const e = (f - IN) / (UP - IN), k = smooth(0, 0.3, e); if (!a.drin) { a.drin = true; this.burst.wave(T.slot.x, T.slot.y + 0.1, T.slot.z, 1.6, '#ffb765'); }
+      w.body.rotation.z = 0; r.position.copy(T.slot).y -= k * 1.75; r.scale.setScalar(Math.max(0.01, 1 - k)); T.druck(k, e); a.rauch = (a.rauch ?? 0) + dt;
+      if (e > 0.35 && a.rauch > 0.07) { a.rauch = 0; this.burst.fire(T.slot.x + (Math.random() - 0.5) * 1.8, T.slot.y + 0.2, T.slot.z, { n: 1, colors: burnt ? ['#3a3236', '#57494c'] : ['#fff6e6', '#ffe2b8'], v: 0.5, up: 3, g: -1, size: burnt ? 0.42 : 0.26, life: 1.1 }); }
+      return;
+    }
+    if (!a.brot) { a.brot = prop(`kueche/toast${burnt ? '_schwarz' : ''}`); this.scene.add(a.brot); T.ruhe(); a.hops = 0; this.burst.wave(T.slot.x, T.slot.y + 0.3, T.slot.z, 3, burnt ? '#8a7a7a' : '#ffd24a'); this.burst.fire(T.slot.x, T.slot.y + 0.3, T.slot.z, { n: 20, colors: burnt ? ['#2c201c', '#5a4438', '#ff7a1a'] : ['#ffd796', '#c07a38', '#fff1a8'], v: 4, up: 8 }); }
+    a.hops += dt; T.huepf(a.hops); const e = (f - UP) / (1 - UP); r.scale.setScalar(1); r.position.lerpVectors(T.slot, a.goal, e); r.position.y += Math.sin(e * PI) * (5.5 + T.slot.distanceTo(a.goal) * 0.12); w.body.rotation.z = Math.sin(e * PI * 3) * 0.3;
+    // Die Figur reitet auf der Scheibe, erst kurz vor der Landung rutscht sie weg.
+    const lay = smooth(0, 0.22, e), off = smooth(0.86, 1, e); a.brot.position.copy(r.position); a.brot.position.y += 0.02 - off * 0.3; a.brot.rotation.set(-lay * PI / 2, 0, Math.sin(e * 9) * 0.2); a.brot.scale.setScalar(Math.max(0.01, 1.35 * (1 - off)));
+    if (!a.los && e > 0.97) { a.los = true; this.burst.fire(a.goal.x, a.goal.y + 0.2, a.goal.z, { n: 14, colors: burnt ? ['#2c201c', '#5a4438'] : ['#ffd796', '#c07a38'], v: 3, up: 3.5, size: 0.14 }); this.burst.wave(a.goal.x, a.goal.y + 0.05, a.goal.z, 2, burnt ? '#8a7a7a' : '#ffd24a'); }
   },
 
   // ---------- Feld-Effekte ----------

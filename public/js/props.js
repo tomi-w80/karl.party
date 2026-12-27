@@ -44,6 +44,11 @@ export function glowMap() {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
 }
+/** Weiche Schatten unter Dingen, die außerhalb der Schattenkarte stehen. */
+function blobs(scene, y, list) {
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: glowMap(), color: '#2a1408', transparent: true, opacity: 0.62, depthWrite: false }), list.length), d = new THREE.Object3D();
+  list.forEach(([x, z, a, b = a, r = 0], i) => { d.position.set(x + 0.25 * Math.min(a, 3), y + 0.03, z - 0.2 * Math.min(b, 3)); d.rotation.set(0, r, 0); d.scale.set(a, 1, b); d.updateMatrix(); m.setMatrixAt(i, d.matrix); }); m.computeBoundingSphere(); m.renderOrder = 1; scene.add(m);
+}
 /** Warme Lichtflecken am Boden: viel billiger als echte Lampen. */
 function pools(scene, places, r = 2.2, color = '#ffb765') {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -263,5 +268,30 @@ export const decorate = {
     scene.add(...mixed(['dino/farnbaum1', 'dino/farnbaum2'], spots(17, { tall: true, min: 1.8, lo: 0.85, hi: 1.25 }), wind), crowd('dino/urbaum', spots(8, { tall: true, min: 1.9, lo: 0.85, hi: 1.15 }), wind), ...mixed(['dino/farn', 'dino/farn2'], spots(30, { min: 1.3, lo: 0.7, hi: 1.25 }), wind), crowd('dino/busch', spots(14, { min: 1.35, lo: 0.75, hi: 1.15 }), wind), crowd('dino/steine', spots(13, { min: 1.3, lo: 0.6, hi: 1.25 })),
       extra('dino/gras', carpet(460, { lo: 0.55, hi: 1.2 })), extra('dino/farn2', carpet(46, { min: 1.25, lo: 0.35, hi: 0.6 })));
     const bunt = spots(5, { min: 1.3 }); if (bunt.length) flock(scene, anim, { n: 8, colors: ['#ff5a3a', '#ffd24a', '#5ad8ff'], size: 0.24, speed: 0.6, beat: 16, home: (i) => [bunt[i % bunt.length].x, bunt[i % bunt.length].z], height: (x, z) => height(x, z) + 1.3 });
+  },
+
+  kueche({ scene, rand, height, spots, carpet, keep, anim, board, w }) {
+    const Y = w.sea.y, put = (id, x, z, r = 0, k = 1, y = height(x, z), o) => { const m = prop(`kueche/${id}`, o); m.position.set(x, y, z); m.rotation.y = r; m.scale.setScalar(k); scene.add(m); return m; }, far = (id, x, z, r, k = 1) => put(id, x, z, r, k, Y, { shadow: false });
+    const TO = [-4.4, 0.2], cake = [8, 3.4], cup = [7.2, -3.6], board1 = [-7.6, 4.6], jam = [-0.2, 3.9], roll = [-0.6, -4.2], salt = [0.2, -0.6], herbs = [[-8.4, -4], [6.6, 0.2], [-1.2, 1.7]];
+    keep([...TO, 3], [cake[0], cake[1], 1.9], [...cup, 1.6], [...board1, 2.2], [...jam, 1.1], [...roll, 1.3], [roll[0] - 1.6, roll[1], 1.2], [roll[0] + 1.6, roll[1], 1.2], [...salt, 1.3], ...herbs.map((q) => [...q, 1.1]));
+    // Der Toaster: Hebel, Glut und ein Hüpfer beim Auswerfen
+    const y0 = height(...TO) + 0.02, g = new THREE.Group(), body = prop('kueche/toaster'), lever = prop('kueche/hebel'); lever.position.set(1.72, 1.72, 0); g.add(body, lever); g.position.set(TO[0], y0, TO[1]); g.rotation.y = 0.3; scene.add(g);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap(), color: '#ff7a2a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); glow.position.set(0, 2.5, 0.2); glow.scale.set(4.2, 2.4, 1); glow.renderOrder = 3; g.add(glow);
+    board.toaster = { slot: new THREE.Vector3(TO[0], y0 + 2.2, TO[1]),
+      druck(k, e) { lever.position.y = 1.72 - k * 0.92; glow.material.opacity = k * (0.55 + (calm ? 0 : Math.sin(e * 60) * 0.12)); g.position.x = TO[0] + (calm ? 0 : Math.sin(e * 90) * 0.025 * e); },
+      ruhe() { lever.position.y = 1.72; glow.material.opacity = 0; g.position.set(TO[0], y0, TO[1]); body.scale.y = 1; },
+      huepf(t) { const q = Math.max(0, 1 - t * 2.4); body.scale.y = 1 + Math.sin(t * 26) * 0.07 * q; g.position.y = y0 + Math.max(0, Math.sin(Math.min(1, t * 3) * PI)) * 0.35; } };
+    // Dampf über allem, was heiß ist
+    const sm = glowMap(), steam = (x, y, z, n, k, c = '#ffffff') => { const list = Array.from({ length: n }, (_, i) => { const p = new THREE.Sprite(new THREE.SpriteMaterial({ map: sm, color: c, transparent: true, depthWrite: false })); p.renderOrder = 2; scene.add(p); return { p, o: i / n }; }); anim.push((dt, t) => { for (const q of list) { const f = (q.o + t * 0.09) % 1; q.p.position.set(x + Math.sin(f * 7 + q.o * 19) * 0.22 * k, y + f * 2.4 * k, z); q.p.scale.setScalar((0.5 + f * 1.3) * k); q.p.material.opacity = Math.min(1, f * 5) * (1 - f) * 0.32; } }); };
+    put('kuchen', ...cake, 0.4, 1.08); put('tasse', ...cup, -0.5, 1.1); steam(cup[0], height(...cup) + 1.1, cup[1], 6, 0.9);
+    put('brett', ...board1, 0.35, 1); put('marmelade', ...jam, 0.2, 1.05); put('nudelholz', ...roll, 0.12, 0.92); put('salz', salt[0] - 0.45, salt[1], 0, 1.15); put('pfeffer', salt[0] + 0.55, salt[1] + 0.25, 0, 1.15);
+    herbs.forEach(([x, z], i) => scene.add(crowd('kueche/kraeuter', [{ x, y: height(x, z) - 0.02, z, r: i * 1.3, s: 1.05 }], wind)));
+    // Auf dem Tisch rundherum steht das große Geschirr
+    far('topf', -6, -26, 0.4, 1.15); steam(-6, Y + 5, -26, 9, 4.2); far('kessel', 9.5, -24.5, -0.35, 1.15); steam(5.4, Y + 4, -23.2, 6, 2); far('milch', 19.5, -17.5, -0.35, 1.2); far('obstschale', -21.5, -14.5, 0.3, 1.1); far('brotlaib', 23.5, 7, -1.1, 1.15); far('teller', -21, 5, 0, 1.7); far('besteck', -19.6, 11.5, 0.25, 1.7); far('zucker', 18, 14, 0.4, 1.6); far('erdbeere', 14.6, 15.6, 0.4, 1.7); far('tomate', -14.5, 17, 0, 1.9); far('zitrone', -10.5, 18.4, 0.5, 1.9); far('nudelholz', 2.5, 18.2, 0.12, 1.8);
+    blobs(scene, Y, [[-6, -26, 7.6], [9.5, -24.5, 5], [19.5, -17.5, 3], [-21.5, -14.5, 4.6], [23.5, 7, 3, 6.4, 0.45], [-21, 5, 3], [-19.2, 11.7, 1.9, 4.6, 0.25], [18, 14, 1.9], [14.6, 15.6, 0.9], [-14.5, 17, 1.4], [-10.5, 18.4, 1.7, 1.1], [2.5, 18.2, 4.8, 1.3, 0.12]]);
+    // Gemüsegarten auf der Decke
+    scene.add(...mixed(['kueche/brokkoli1', 'kueche/brokkoli2'], spots(15, { tall: true, min: 1.8, lo: 0.85, hi: 1.2 })), crowd('kueche/petersilie', spots(13, { min: 1.35, lo: 0.65, hi: 1 }), wind), ...mixed(['kueche/tomate', 'kueche/pilz', 'kueche/erdbeere', 'kueche/moehre', 'kueche/zitrone', 'kueche/zucker'], spots(30, { min: 1.35, lo: 0.75, hi: 1.05, face: true })),
+      extra('kueche/streusel1', carpet(120, { lo: 0.7, hi: 1.15 })), extra('kueche/streusel2', carpet(120, { lo: 0.7, hi: 1.15 })));
+    const bunt = spots(4, { min: 1.3 }); if (bunt.length) flock(scene, anim, { n: 5, colors: ['#ffd23a', '#3a2c22'], size: 0.13, speed: 0.7, beat: 26, home: (i) => [bunt[i % bunt.length].x, bunt[i % bunt.length].z], height: (x, z) => height(x, z) + 1.5 });
   },
 };

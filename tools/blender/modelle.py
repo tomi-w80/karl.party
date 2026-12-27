@@ -883,7 +883,8 @@ def geister():
 WELTEN = dict(allgemein=allgemein, garten=garten, nordsee=nordsee, burg=burg, alpen=alpen, weltraum=weltraum, jahrmarkt=jahrmarkt, geister=geister)
 if __name__ == '__main__':
     from dino import dino
+    from kueche import kueche
     from arena import arena
     from staende import STAENDE
-    WELTEN.update(dino=dino, arena=arena, **STAENDE); ziel = os.path.abspath(sys.argv[1])
+    WELTEN.update(dino=dino, kueche=kueche, arena=arena, **STAENDE); ziel = os.path.abspath(sys.argv[1])
     for name in sys.argv[2:] or WELTEN: schreibe(f'{ziel}/{name}.bin', WELTEN[name]())
