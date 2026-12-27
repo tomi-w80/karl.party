@@ -1,0 +1,8 @@
+# Karl Party aus dem Quellcode bauen, statt das fertige Image zu nehmen:
+# docker compose -f docker-compose.yml -f docker-compose.bauen.yml up -d --build karl-party
+services:
+  karl-party:
+    build: .
+    image: karl-party
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"

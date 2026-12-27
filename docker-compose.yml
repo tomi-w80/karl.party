@@ -1,7 +1,7 @@
 services:
   karl-party:
-    build: .
-    image: karl-party
+    # Fertig gebaut von GitHub. Selbst bauen: siehe docker-compose.bauen.yml
+    image: ghcr.io/tomi-w80/karl.party:latest
     container_name: karl-party
     restart: unless-stopped
     init: true
@@ -21,3 +21,24 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
+      com.centurylinklabs.watchtower.scope: karl-party
+      # Kein Update, solange ein Raum offen ist
+      com.centurylinklabs.watchtower.lifecycle.pre-update: "node /app/server/leer.js"
+
+  # Sieht jede Stunde nach, ob es ein neues Image gibt, und startet Karl Party damit neu.
+  # Fasst nur Karl Party an, keine anderen Container auf deinem Server.
+  watchtower:
+    image: nickfedor/watchtower:1.26.0
+    container_name: karl-party-watchtower
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      WATCHTOWER_POLL_INTERVAL: "3600"
+      WATCHTOWER_LABEL_ENABLE: "true"
+      WATCHTOWER_SCOPE: karl-party
+      WATCHTOWER_LIFECYCLE_HOOKS: "true"
+      WATCHTOWER_CLEANUP: "true"
