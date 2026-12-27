@@ -16,7 +16,7 @@ const MAX_AVATAR = 400 * 1024;
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2',
+  '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2',
   '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8',
 };
 // Nur diese Dateien aus node_modules werden ausgeliefert.
@@ -38,7 +38,7 @@ async function loadFile(abs) {
   const body = await readFile(abs), ext = path.extname(abs);
   const f = {
     m: st.mtimeMs, body, type: TYPES[ext] || 'application/octet-stream', etag: `"${createHash('sha1').update(body).digest('base64url')}"`,
-    zip: ['.woff2', '.png'].includes(ext) ? null : await gz(body, { level: 9 }),
+    zip: ['.woff2', '.png', '.webp'].includes(ext) ? null : await gz(body, { level: 9 }),
   };
   files.set(abs, f);
   return f;

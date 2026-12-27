@@ -2,23 +2,24 @@
 import * as THREE from '/vendor/three.module.js';
 import { worldById } from '/shared/worlds.js';
 import { colorHex } from '/shared/rules.js';
-import { geo, part, model, bake, vmat, mat, sky, lights, disposeScene, karlFigure, Pawn, Burst, calm } from './stage.js';
+import { geo, part, model, prop, crowd, sky, lights, disposeScene, Pawn, Burst, calm } from './stage.js';
 import { shade } from './art.js';
-import { surroundings, nebula, seaMat, iceMat, floorMat } from './shaders.js';
+import { surroundings, nebula, seaMat, iceMat, floorMat, dress, worldMat, windMat, LAYER } from './shaders.js';
+import { ready } from './models.js';
 
 const HW = 5, HH = 7.6, GW = 20, GH = 30;
+// Boden und Rahmen je Spiel: Farbe, Lage im Materialstapel, Maßstab
 const LOOK = {
-  talerregen: { floor: '#e9dcc4', edge: '#c9b590' }, kartoffel: { floor: '#ffd98a', edge: '#d99a3d' }, rasenmaehen: { floor: '#3f9e3a', edge: '#8a5a36' },
-  sandbank: { floor: '#5fb8d6', edge: '#2f97bd' }, kanonen: { floor: '#a99bbb', edge: '#74668a' }, schubsen: { floor: '#e9f6ff', edge: '#a8d4f2' },
+  talerregen: ['#efe6d6', LAYER.stone, 0.4, 'stein'], kartoffel: ['#ffffff', LAYER.planks, 0.42, 'holz'], kanonen: ['#d9cdd8', LAYER.stone, 0.4, 'stein'], rasenmaehen: ['#ffffff', LAYER.grass, 0.5, 'holz'],
 };
 
 export class Arena3D {
   constructor(mode, players, code, me, worldId, cb) {
     this.mode = mode; this.me = me; this.cb = cb; this.players = players;
     const w = worldById(worldId), s = this.scene = new THREE.Scene();
-    s.background = sky(...(mode === 'schubsen' ? ['#1f56a8', '#6fb1e8'] : mode === 'sandbank' ? ['#2f97bd', '#8fdcf2'] : w.sky));
+    s.background = sky(...w.sky);
     this.camera = new THREE.PerspectiveCamera(36, 1, 2, 330);
-    lights(s, { span: 10, warm: mode === 'kanonen', dark: worldId === 'weltraum' && mode !== 'schubsen' });
+    lights(s, w.ground || !['schubsen', 'sandbank'].includes(mode) ? w : worldById('nordsee'), 11); this.ready = ready(worldId);
     this.pawns = players.map((p) => {
       const pw = new Pawn(p, code, { mower: mode === 'rasenmaehen' });
       pw.x = pw.z = pw.vx = pw.vz = 0; pw.alive = true; pw.hop = 0;
@@ -33,34 +34,28 @@ export class Arena3D {
   floor(mode, w) {
     const s = this.scene, L = LOOK[mode];
     if (mode === 'schubsen') {
-      this.sea = new THREE.Mesh(new THREE.CircleGeometry(120, 40).rotateX(-Math.PI / 2), seaMat('water', ['#5cc4e6', '#1c55b0', '#a9e2f7'], '#6fb1e8', { floes: 1 })); this.sea.position.y = -0.9; s.add(this.sea);
-      this.ice = model([part(geo.cylHi, '#f4fbff', [0, -0.1, 0], [1, 0.2, 1]), part(geo.cylHi, '#a8d4f2', [0, -0.55, 0], [0.96, 0.75, 0.96])], true, iceMat(this.iceRad = { value: 5 })); s.add(this.ice);
-      const bits = []; for (let i = 0; i < 12; i++) { const a = i * 0.55, r = 7 + (i % 3) * 1.6; bits.push(part(geo.hex, '#dff0fb', [Math.cos(a) * r, -0.9, Math.sin(a) * r * 1.2], [0.5 + (i % 4) * 0.2, 0.25, 0.5])); }
-      s.add(model(bits, false)); return;
+      this.sea = new THREE.Mesh(new THREE.CircleGeometry(120, 40).rotateX(-Math.PI / 2), seaMat('water', ['#4fa6b4', '#0b3a5c', '#f2f8fb'], '#a9c8dc', { floes: 1 })); this.sea.position.y = -0.9; s.add(this.sea);
+      this.ice = new THREE.Mesh(new THREE.LatheGeometry([[0, -1.3], [0.9, -1.3], [0.955, -0.9], [0.965, -0.35], [1, -0.16], [0.996, -0.03], [0.985, 0], [0, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 72), iceMat(this.iceRad = { value: 5 })); this.ice.receiveShadow = true; s.add(this.ice);
+      const bits = new THREE.InstancedMesh(dress(new THREE.CylinderGeometry(1, 0.86, 0.5, 7), LAYER.snow, '#ffffff', 0.4), worldMat, 14), d = new THREE.Object3D();
+      for (let i = 0; i < 14; i++) { const a = i * 0.55, r = 7.2 + (i % 3) * 1.6; d.position.set(Math.cos(a) * r, -0.92, Math.sin(a) * r * 1.2); d.rotation.set(0.05, i, 0.04); d.scale.set(0.45 + (i % 4) * 0.22, 0.9, 0.4 + (i % 3) * 0.25); d.updateMatrix(); bits.setMatrixAt(i, d.matrix); }
+      s.add(bits); return;
     }
     if (mode === 'rasenmaehen') {
       const c = this.cv = document.createElement('canvas'); c.width = GW * 8; c.height = GH * 8; this.g = c.getContext('2d');
       this.grid = new Int8Array(GW * GH).fill(-1);
       for (let i = 0; i < GW * GH; i++) this.cell(i);
       this.gt = new THREE.CanvasTexture(c); this.gt.colorSpace = THREE.SRGBColorSpace;
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, HH * 2).rotateX(-Math.PI / 2), floorMat({ map: this.gt })); f.receiveShadow = true; f.position.y = 0.01; s.add(f);
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, HH * 2).rotateX(-Math.PI / 2), floorMat({ map: this.gt }, LAYER.grass, 0.5, 2.1)); f.receiveShadow = true; f.position.y = 0.01; s.add(f);
       // Hohe Halme, die beim Mähen verschwinden
-      this.blades = new THREE.InstancedMesh(bake([part(geo.cone4, '#2f8a34', [-0.1, 0.22, 0], [0.07, 0.5, 0.07]), part(geo.cone4, '#4fb446', [0.08, 0.18, 0.08], [0.07, 0.42, 0.07]), part(geo.cone4, '#3c9c39', [0.05, 0.25, -0.1], [0.06, 0.56, 0.06])]), vmat, GW * GH);
+      this.blades = crowd('garten/gras', Array.from({ length: GW * GH }, () => ({ x: 0, y: 0, z: 0 })), { shadow: false, material: windMat });
       this.dummy = new THREE.Object3D(); for (let i = 0; i < GW * GH; i++) this.blade(i, 1); this.blades.frustumCulled = false; s.add(this.blades);
-    } else {
-      const c = document.createElement('canvas'); c.width = 320; c.height = 486; const g = c.getContext('2d');
-      g.fillStyle = L.floor; g.fillRect(0, 0, 320, 486);
-      if (mode !== 'sandbank') { g.fillStyle = shade(L.floor, -0.07); for (let y = 0; y < 16; y++) for (let x = 0; x < 10; x++) if ((x + y) % 2) g.fillRect(x * 32, y * 32, 32, 32); } else { g.strokeStyle = '#8fd6ea'; g.lineWidth = 3; for (let i = 0; i < 26; i++) { const x = (i * 97) % 300, y = (i * 61) % 470; g.beginPath(); g.arc(x, y, 9, 3.5, 5.9); g.arc(x + 17, y, 9, 3.5, 5.9); g.stroke(); } }
-      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, HH * 2).rotateX(-Math.PI / 2), floorMat({ map: t })); f.receiveShadow = true; f.position.y = 0.01; s.add(f);
-    }
-    if (mode === 'sandbank') return this.shallows(w);
-    const edge = [part(geo.box, L.edge, [0, -0.55, 0], [HW * 2 + 0.7, 1.1, HH * 2 + 0.7])];
-    for (const sx of [-1, 1]) edge.push(part(geo.box, '#fff', [sx * (HW + 0.18), 0.1, 0], [0.34, 0.3, HH * 2 + 0.7]), part(geo.box, '#fff', [0, 0.1, sx * (HH + 0.18)], [HW * 2 + 0.7, 0.3, 0.34]));
-    s.add(model(edge));
+    } else if (mode === 'sandbank') return this.shallows(w);
+    const [color, layer, scale, frame] = LOOK[mode];
+    if (mode !== 'rasenmaehen') { const f = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2 + 0.4, HH * 2 + 0.4).rotateX(-Math.PI / 2), floorMat({ color }, layer, scale)); f.receiveShadow = true; f.position.y = 0.01; s.add(f); }
+    s.add(prop(`allgemein/rahmen_${frame}`));
     if (w.ground) { const m = surroundings(w); m.position.y = -1.1; s.add(m); } else s.add(nebula());
     if (mode === 'kartoffel') {
-      this.potato = model([part(geo.ball, '#c98a45', [0, 0, 0], [0.42, 0.34, 0.34], [0, 0, 0.3]), part(geo.ball, '#8a5a28', [0.15, 0.2, 0.22], 0.05), part(geo.ball, '#8a5a28', [-0.18, 0, 0.3], 0.05), part(geo.cyl, '#1e1147', [0.1, 0.42, 0], [0.035, 0.25, 0.035]), part(geo.ball, '#ff7a1a', [0.1, 0.58, 0], 0.1)]);
+      this.potato = prop('allgemein/kartoffel');
       this.hot = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ef3340', transparent: true, opacity: 0.85 })); this.hot.position.y = 0.04;
       s.add(this.potato, this.hot);
     }
@@ -68,9 +63,9 @@ export class Arena3D {
 
   /** Flaches Wasser mit Sandbänken; Bojen zeigen den Rand des Spielfelds. */
   shallows(w) {
-    const s = this.scene, bed = new THREE.Mesh(new THREE.CircleGeometry(120, 40).rotateX(-Math.PI / 2), floorMat({ color: LOOK.sandbank.floor })); bed.receiveShadow = true; s.add(bed);
+    const s = this.scene, bed = new THREE.Mesh(new THREE.CircleGeometry(120, 40).rotateX(-Math.PI / 2), floorMat({ color: '#b9c9b4' }, LAYER.sand, 0.3)); bed.receiveShadow = true; s.add(bed);
     this.banks = [];
-    this.wave = new THREE.Mesh(new THREE.CircleGeometry(120, 40).rotateX(-Math.PI / 2), seaMat('water', ['#4fcfd0', '#1a86b8', '#c9f6f2'], w.sky[1], { floes: 6, opacity: 'max( 0.8, foam )' })); this.wave.position.y = 0.06; s.add(this.wave);
+    this.wave = new THREE.Mesh(new THREE.CircleGeometry(120, 40).rotateX(-Math.PI / 2), seaMat('water', ['#58b3a6', '#12617a', '#f2f8f8'], w.sky[1], { floes: 6, opacity: 'max( 0.78, foam )' })); this.wave.position.y = 0.06; s.add(this.wave);
     const b = []; for (let i = 0; i <= 5; i++) for (const k of [-1, 1]) b.push([-HW + i * 2, k * (HH + 0.1)]); for (let i = 1; i < 8; i++) for (const k of [-1, 1]) b.push([k * (HW + 0.1), -HH + i * 1.9]);
     this.buoys = model(b.flatMap(([x, z], i) => [part(geo.ball, i % 2 ? '#ffffff' : '#ef3340', [x, 0.12, z], 0.24), part(geo.cyl, '#1e1147', [x, 0.38, z], [0.03, 0.2, 0.03])])); s.add(this.buoys);
   }
@@ -120,8 +115,8 @@ export class Arena3D {
   setBanks(m) {
     const key = JSON.stringify(m.b);
     if (key !== this.bk) {
-      this.bk = key; for (const b of this.banks) this.scene.remove(b);
-      this.banks = m.b.map(([x, z, r]) => { const b = model([part(geo.cylHi, '#d9ad63', [0, 0, 0], [r, 0.2, r]), part(geo.cylHi, '#f1d391', [0, 0.06, 0], [r * 0.9, 0.2, r * 0.9])], false); b.r = r; b.position.set(x, 0.14, z); b.scale.setScalar(0.01); this.scene.add(b); return b; });
+      this.bk = key; for (const b of this.banks) { this.scene.remove(b); b.geometry.dispose(); }
+      this.banks = m.b.map(([x, z, r]) => { const b = new THREE.Mesh(dress(new THREE.LatheGeometry([[r * 1.12, -0.25], [r, 0.02], [r * 0.9, 0.11], [r * 0.6, 0.16], [0, 0.17]].map(([q, y]) => new THREE.Vector2(q, y)), 48), LAYER.sand, '#fff6e4', 0.4), worldMat); b.receiveShadow = true; b.r = r; b.position.set(x, 0.14, z); b.scale.setScalar(0.01); this.scene.add(b); return b; });
     }
     this.phase = m.w; this.pf = m.f;
   }
@@ -131,9 +126,9 @@ export class Arena3D {
       seen.add(id); let o = this.items.get(id);
       if (!o) {
         const s = kind === 5 ? 0.62 : 0.4;
-        o = { g: kind ? model([part(geo.cyl, '#d98a00', [0, 0, 0], [s, 0.13, s], [Math.PI / 2, 0, 0]), part(geo.cyl, '#ffc21a', [0, 0, 0], [s * 0.84, 0.17, s * 0.84], [Math.PI / 2, 0, 0])]) : model([part(geo.ball, '#2b2440', [0, 0, 0], 0.48), part(geo.cyl, '#8a5a36', [0, 0.55, 0], [0.05, 0.3, 0.05]), part(geo.ball, '#ff7a1a', [0, 0.74, 0], 0.12)]),
+        o = { g: prop(kind ? 'allgemein/taler' : 'allgemein/bombe'),
           sh: new THREE.Mesh(geo.disc, new THREE.MeshBasicMaterial({ color: kind ? '#1e1147' : '#ef3340', transparent: true, opacity: kind ? 0.22 : 0.5, depthWrite: false })), kind, h };
-        o.sh.rotation.x = -Math.PI / 2; o.sh.position.set(x, 0.03, z); o.sh.scale.setScalar(kind ? 0.4 : 1.3); o.g.position.set(x, h + 0.5, z);
+        o.sh.rotation.x = -Math.PI / 2; o.g.scale.setScalar(s / 0.4); if (!kind) o.g.scale.setScalar(1); o.sh.position.set(x, 0.03, z); o.sh.scale.setScalar(kind ? 0.4 : 1.3); o.g.position.set(x, h + 0.5, z);
         this.scene.add(o.g, o.sh); this.items.set(id, o);
       }
       o.th = h;
@@ -147,7 +142,7 @@ export class Arena3D {
       if (!o) {
         const ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 40), new THREE.MeshBasicMaterial({ color: '#ef3340' })), fill = new THREE.Mesh(geo.disc, new THREE.MeshBasicMaterial({ color: '#ef3340', transparent: true, opacity: 0.45, depthWrite: false }));
         const sh = new THREE.Group(); sh.add(ring, fill); sh.rotation.x = -Math.PI / 2; sh.position.set(x, 0.035, z); sh.scale.setScalar(r);
-        o = { g: model([part(geo.ball, '#2b2440', [0, 0, 0], r * 0.5)]), sh, fill, t0: t }; o.g.position.set(x, 20, z);
+        o = { g: prop('allgemein/bombe'), sh, fill, t0: t }; o.g.scale.setScalar(r); o.g.position.set(x, 20, z);
         this.scene.add(o.g, sh); this.items.set(id, o);
       }
       o.t = t;
@@ -187,7 +182,7 @@ export class Arena3D {
         if (w.out > 1.4) w.root.visible = false;
       }
       w.tick(t, this.camera);
-      if (i === this.holder && this.potato) { this.potato.position.set(w.x, 2.5 + Math.sin(t * 12) * 0.06, w.z); this.hot.position.set(w.x, 0.04, w.z); const s = 1 + (1 - this.fuse) * 0.6 + Math.sin(t * (8 + (1 - this.fuse) * 26)) * 0.14; this.potato.scale.setScalar(s); this.hot.scale.setScalar(0.9 + s * 0.15); }
+      if (i === this.holder && this.potato) { this.potato.position.set(w.x, 2.75 + Math.sin(t * 12) * 0.06, w.z - 0.55); this.hot.position.set(w.x, 0.04, w.z); const s = 1 + (1 - this.fuse) * 0.6 + Math.sin(t * (8 + (1 - this.fuse) * 26)) * 0.14; this.potato.scale.setScalar(s); this.hot.scale.setScalar(0.9 + s * 0.15); }
     });
     if (this.potato) this.potato.visible = this.hot.visible = this.holder >= 0;
     for (const o of this.items.values()) {
@@ -216,8 +211,8 @@ export class Podium3D {
   constructor(players, final, code, worldId) {
     const w = worldById(worldId), s = this.scene = new THREE.Scene();
     s.background = sky(...w.sky); this.camera = new THREE.PerspectiveCamera(38, 1, 0.5, 80);
-    lights(s, { span: 9, warm: worldId === 'burg', dark: worldId === 'weltraum' });
-    const fl = new THREE.Mesh(new THREE.CircleGeometry(40, 40).rotateX(-Math.PI / 2), floorMat({ color: w.ground || '#3a2580' })); fl.receiveShadow = true; s.add(fl);
+    lights(s, w, 9); this.ready = ready(worldId);
+    const fl = new THREE.Mesh(new THREE.CircleGeometry(40, 40).rotateX(-Math.PI / 2), w.ground ? floorMat({ color: worldId === 'nordsee' || !w.tint ? '#ffffff' : w.tint }, worldId === 'nordsee' ? LAYER.sand : LAYER.grass, 0.5) : floorMat({ color: '#8f82b8' }, LAYER.rock, 0.35)); fl.receiveShadow = true; s.add(fl);
     const H = [2, 1.35, 0.85];
     s.add(model([part(geo.box, '#ffc21a', [0, H[0] / 2, 0], [1.9, H[0], 1.7]), part(geo.box, '#d5dcea', [-1.95, H[1] / 2, 0.1], [1.9, H[1], 1.6]), part(geo.box, '#e09a5a', [1.95, H[2] / 2, 0.1], [1.9, H[2], 1.6]), part(geo.box, '#fff', [0, 0.05, 0.1], [6.4, 0.12, 2.4])]));
     this.pawns = final.map((f, i) => {
@@ -225,7 +220,7 @@ export class Podium3D {
       const at = i < 3 ? [[0, H[0], 0], [-1.95, H[1], 0.1], [1.95, H[2], 0.1]][i] : [(i - 3 - (n - 1) / 2) * 1.35, 0, 2.4];
       pw.home = new THREE.Vector3(...at); pw.root.position.copy(pw.home); pw.hat.visible = f.place === 1; pw.first = f.place === 1; s.add(pw.root); return pw;
     });
-    this.karl = karlFigure(); this.karl.position.set(-4, 0, -0.9); this.karl.rotation.y = 0.5; s.add(this.karl);
+    this.karl = prop('allgemein/karl'); this.karl.position.set(-4, 0, -0.9); this.karl.rotation.y = 0.5; s.add(this.karl);
     this.burst = new Burst(s, 320); this.next = 0;
   }
   resize(w, free, full) { const k = Math.tan((this.camera.fov * Math.PI) / 360); this.dist = Math.max(4.3 / (k * (w / full)), 3.6 / (k * (free / full))); }

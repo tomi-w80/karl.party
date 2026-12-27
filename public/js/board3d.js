@@ -2,9 +2,10 @@
 import * as THREE from '/vendor/three.module.js';
 import { buildBoard } from '/shared/worlds.js';
 import { rng } from '/shared/rules.js';
-import { geo, part, model, bake, vmat, mat, sky, lights, disposeScene, crownParts, karlFigure, Pawn, Burst, calm } from './stage.js';
+import { prop, crowd, mat, sky, lights, disposeScene, Pawn, Burst, calm } from './stage.js';
 import { decorate } from './props.js';
-import { terrainMat, heightMap, surroundings, nebula, beam, goldMat, outline, outlineMesh } from './shaders.js';
+import { terrainMat, heightMap, surroundings, nebula, beam, lacquer } from './shaders.js';
+import { ready } from './models.js';
 import { INK } from './art.js';
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -36,15 +37,15 @@ export class Board3D {
     this.scene.background = sky(...w.sky);
     if (w.ground) this.scene.fog = new THREE.Fog(w.sky[1], 38, 80);
     this.camera = new THREE.PerspectiveCamera(42, 1, 1, 330);
-    lights(this.scene, { dark: worldId === 'weltraum', warm: worldId === 'burg', span: 19 });
+    lights(this.scene, w, 20); this.ready = ready(worldId);
     this.anim = []; this.pawns = new Map(); this.t = 0;
     this.rand = rng(worldId.length * 977 + 13);
     if (w.ground) this.terrain(); else this.scene.add(nebula());
     this.tiles();
-    decorate[worldId]({ scene: this.scene, rand: this.rand, height: (x, z) => this.height(x, z), spots: (n, o) => this.spots(n, o), anim: this.anim, board: this.board });
+    decorate[worldId]({ scene: this.scene, rand: this.rand, height: (x, z) => this.height(x, z), spots: (n, o) => this.spots(n, o), carpet: (n, o) => this.carpet(n, o), keep: (...list) => { this.used = list; }, anim: this.anim, board: this.board, w });
     this.crown = new THREE.Group();
-    this.crownM = new THREE.Mesh(bake(crownParts(1.7)), goldMat); this.crownM.castShadow = true; this.crownM.add(outlineMesh(outline(this.crownM.geometry, 0.05)));
-    this.karl = karlFigure(); this.karl.scale.setScalar(0.95);
+    this.crownM = new THREE.Group(); const gold = prop('allgemein/krone'); gold.scale.setScalar(1.7); this.crownM.add(gold);
+    this.karl = prop('allgemein/karl'); this.karl.scale.setScalar(0.95);
     this.halo = beam();
     this.crown.add(this.crownM, this.karl, this.halo); this.crown.visible = false;
     this.scene.add(this.crown);
@@ -84,25 +85,18 @@ export class Board3D {
     return r;
   }
   terrain() {
-    const w = this.w, W = 46, D = 40, nx = 104, nz = 90;
+    const w = this.w, W = 46, D = 40, nx = 152, nz = 132;
     const g = new THREE.PlaneGeometry(W, D, nx, nz).rotateX(-Math.PI / 2), P = g.attributes.position;
     const path = new Float32Array(P.count), hs = new Float32Array(P.count);
-    for (let i = 0; i < P.count; i++) { const q = this.probe(P.getX(i), P.getZ(i)); P.setY(i, q.y); hs[i] = q.y; path[i] = q.d; }
-    g.setAttribute('aPath', new THREE.BufferAttribute(path, 1));
-    const f = g.toNonIndexed(); f.computeVertexNormals();
-    const Q = f.attributes.position, N = f.attributes.normal, C = new Float32Array(Q.count * 3), c = new THREE.Color();
-    const G = new THREE.Color(w.ground), H = new THREE.Color(w.high), S = new THREE.Color(w.side);
-    for (let i = 0; i < Q.count; i += 3) {
-      const y = (Q.getY(i) + Q.getY(i + 1) + Q.getY(i + 2)) / 3, steep = 1 - N.getY(i);
-      const patch = Math.sin(Q.getX(i) * 0.7) * Math.sin(Q.getZ(i) * 0.8) * 0.5 + 0.5;
-      if (w.snowAt) c.copy(G).lerp(H, smooth(w.snowAt - 0.3, w.snowAt + 0.5, y + patch * 0.4));
-      else c.copy(G).lerp(H, w.id === 'nordsee' ? smooth(0.55, 1, y + patch * 0.3) : patch * 0.8);
-      c.lerp(S, smooth(0.16, 0.42, steep));
-      for (let k = 0; k < 3; k++) c.toArray(C, (i + k) * 3);
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i), z = P.getZ(i), q = this.probe(x, z);
+      // Zerklüftete Abbruchkante
+      const c = smooth(1.9, 3.4, q.d) * (this.isInside(x, z) ? 0 : 1), y = q.y + c * (Math.sin(x * 2.3 + z * 1.1) * Math.sin(z * 2.9 - x * 0.7) * 0.28 + Math.sin(x * 5.1) * Math.sin(z * 4.7) * 0.1);
+      P.setY(i, y); hs[i] = y; path[i] = q.d;
     }
-    f.setAttribute('color', new THREE.BufferAttribute(C, 3));
-    const m = new THREE.Mesh(f, terrainMat(w)); m.receiveShadow = true;
-    this.scene.add(m); g.dispose();
+    g.setAttribute('aPath', new THREE.BufferAttribute(path, 1)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, terrainMat(w)); m.receiveShadow = true;
+    this.scene.add(m);
     const watery = w.sea.kind === 'water';
     this.sea = surroundings(w, heightMap(hs, nx + 1, nz + 1, W, D)); this.seaTo = w.sea.y;
     this.scene.add(this.sea);
@@ -118,11 +112,26 @@ export class Board3D {
       if (d < min * min || (d > 7 && !this.isInside(x, z))) continue;
       // Hohes nie direkt vor den Weg stellen, sonst verdeckt es die Figuren.
       if (tall && pts.some((p) => p[2] < z && z - p[2] < 3 && Math.abs(p[0] - x) < 1.9)) continue;
-      if (this.used.some((u) => (u[0] - x) ** 2 + (u[1] - z) ** 2 < 0.9)) continue;
+      if (this.used.some((u) => Math.hypot(u[0] - x, u[1] - z) < (u[2] ?? 0.95))) continue;
       const y = this.height(x, z);
       if (y < this.w.sea.y + 0.25) continue;
+      // Nichts an steile Hänge stellen.
+      if (Math.abs(this.height(x + 0.4, z) - y) + Math.abs(this.height(x, z + 0.4) - y) > 0.42) continue;
       this.used.push([x, z]);
       out.push({ x, y, z, r: face ? this.rand.range(-0.5, 0.5) : this.rand() * 6.28, s: this.rand.range(lo, hi) });
+    }
+    return out;
+  }
+
+  /** Dichter Bewuchs, der nur den Weg und andere Dinge ausspart. */
+  carpet(n, { min = 1.0, lo = 0.7, hi = 1.3, test = null } = {}) {
+    const out = [], pts = this.pathPts();
+    for (let tries = 0; out.length < n && tries < n * 6; tries++) {
+      const x = this.rand.range(-17, 17), z = this.rand.range(-13.5, 13);
+      let d = 1e9; for (const p of pts) d = Math.min(d, (p[0] - x) ** 2 + (p[2] - z) ** 2);
+      if (d < min * min || (d > 4.5 && !this.isInside(x, z)) || (test && !test(x, z))) continue;
+      const y = this.height(x, z); if (y < this.w.sea.y + 0.3) continue;
+      out.push({ x, y, z, r: this.rand() * 6.28, s: this.rand.range(lo, hi) });
     }
     return out;
   }
@@ -133,11 +142,11 @@ export class Board3D {
     const by = {};
     for (const n of nodes) (by[n.type] ??= []).push(n);
     const top = new THREE.CircleGeometry(0.84, 30).rotateX(-Math.PI / 2);
-    const rim = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.86, 0.95, 0.16, 30), mat('#ffffff'), nodes.length);
+    const rim = new THREE.InstancedMesh(new THREE.LatheGeometry([[0, 0.08], [0.84, 0.08], [0.89, 0.065], [0.92, 0.03], [0.95, -0.02], [0.95, -0.09]].reverse().map(([x, y]) => new THREE.Vector2(x, y)), 36), mat('#f6f2ea'), nodes.length);
     nodes.forEach((n, i) => { d.position.set(n.x, n.y + 0.07, n.z); d.updateMatrix(); rim.setMatrixAt(i, d.matrix); });
-    rim.receiveShadow = true; rim.computeBoundingSphere(); this.scene.add(rim);
+    rim.receiveShadow = rim.castShadow = true; rim.computeBoundingSphere(); this.scene.add(rim);
     for (const [type, list] of Object.entries(by)) {
-      const m = new THREE.InstancedMesh(top, new THREE.MeshLambertMaterial({ map: tileTexture(type) }), list.length);
+      const m = new THREE.InstancedMesh(top, lacquer({ map: tileTexture(type), roughness: 0.4 }), list.length);
       list.forEach((n, i) => { d.position.set(n.x, n.y + 0.155, n.z); d.updateMatrix(); m.setMatrixAt(i, d.matrix); });
       m.receiveShadow = true; m.computeBoundingSphere(); this.scene.add(m);
     }
@@ -153,19 +162,13 @@ export class Board3D {
         steps.push({ x: b[0], y: b[1], z: b[2], b: ci });
       }
     });
-    const sm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.22, 0.1, 10), mat(this.w.path), steps.length);
-    steps.forEach((s, i) => { d.position.set(s.x, s.y + 0.03, s.z); d.updateMatrix(); sm.setMatrixAt(i, d.matrix); });
-    sm.receiveShadow = true; sm.computeBoundingSphere(); this.scene.add(sm);
-    if (space) {
-      const under = new THREE.InstancedMesh(bake([part(geo.rock, '#6d5bb0', [0, -0.5, 0], [0.85, 0.6, 0.85]), part(geo.cone7, '#54439a', [0, -1.1, 0], [0.55, 1.1, 0.55], [Math.PI, 0, 0])]), vmat, nodes.length);
-      nodes.forEach((n, i) => { d.position.set(n.x, n.y, n.z); d.rotation.y = i * 1.7; d.updateMatrix(); under.setMatrixAt(i, d.matrix); });
-      under.computeBoundingSphere(); this.scene.add(under);
-    }
+    this.scene.add(crowd('allgemein/trittstein', steps.map((q, i) => ({ ...q, y: q.y + (space ? 0.02 : -0.045), r: i * 1.9, s: 0.85 + ((i * 7) % 5) * 0.09 })), { shadow: space }));
+    if (space) this.scene.add(crowd('weltraum/scholle', nodes.map((n, i) => ({ x: n.x, y: n.y, z: n.z, r: i * 1.7, s: 1 })), { shadow: false }));
     // Wegweiser an jeder Abzweigung
     for (const n of nodes) if (n.next.length > 1) {
       const t = nodes[n.next[1]], a = Math.atan2(t.x - n.x, t.z - n.z);
-      const s = model([part(geo.cyl, '#7a4a2a', [0, 0.6, 0], [0.06, 1.2, 0.06]), part(geo.box, '#ffc21a', [0, 1.05, 0.25], [0.1, 0.32, 0.75]), part(geo.cone4, '#ffc21a', [0, 1.05, 0.75], [0.05, 0.3, 0.26], [Math.PI / 2, 0, 0])]);
-      s.position.set(n.x + Math.sin(a - 0.75) * 1.25, n.y, n.z + Math.cos(a - 0.75) * 1.25); s.rotation.y = a; this.scene.add(s);
+      const s = prop('allgemein/wegweiser');
+      s.position.set(n.x + Math.sin(a - 0.75) * 1.25, n.y, n.z + Math.cos(a - 0.75) * 1.25); s.rotation.y = a + Math.PI; this.scene.add(s);
     }
   }
 

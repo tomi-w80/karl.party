@@ -117,11 +117,25 @@ Ein bestimmtes Minispiel nach jeder Runde: `KARL_MINIGAME=slalom npm run dev`
 server/   HTTP und WebSocket (index.js), Spielablauf (room.js), Echtzeit-Minispiele (arena.js)
 shared/   Welten (worlds.js) und Spielregeln (rules.js), von Server und Browser genutzt
 public/   Oberfläche: 3D-Brett (board3d.js), Arena (arena3d.js), Shader (shaders.js), Solo-Minispiele (games.js)
+          models/ enthält die fertigen 3D-Modelle und Materialien
+tools/    Blender-Skripte, die diese Modelle und Materialien erzeugen
 test/     Automatische Tests
 ```
 
-- **Neue Welt:** Eintrag in `shared/worlds.js` (samt Umgebung `sea`: `water`, `fields` oder `clouds`), Dekoration in `public/js/props.js`, Ereignis in `event()` in `server/room.js`, Musik in `public/js/sound.js`.
+- **Neue Welt:** Eintrag in `shared/worlds.js` (samt Umgebung `sea`: `water`, `fields` oder `clouds`), Modelle in `tools/blender/modelle.py`, ihre Plätze in `public/js/props.js`, Ereignis in `event()` in `server/room.js`, Musik in `public/js/sound.js`.
 - **Neues Solo-Minispiel:** Eintrag in `MINIGAMES` in `shared/rules.js`, Spiel in `public/js/games.js`, Bild in `gameArt` in `public/js/art.js`, Computergegner in `botSolo()` in `server/room.js`.
+
+### Modelle und Materialien ändern
+
+Bäume, Burg, Strandkörbe, Karl und alles andere entstehen per Skript in Blender, ebenso die Materialien wie Rasen, Sand, Fels und Mauerwerk. Zum Spielen brauchst du das nicht, die fertigen Dateien liegen in `public/models`. Nach Änderungen an den Skripten (Python 3.13):
+
+```bash
+cd tools/blender
+pip install -r requirements.txt
+python modelle.py ../../public/models          # alle Modelle
+python modelle.py ../../public/models burg     # nur eine Welt
+python texturen.py ../../public/models         # Materialien
+```
 
 ## Lizenz
 
