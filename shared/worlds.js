@@ -115,6 +115,30 @@ export const WORLDS = [
       { from: [3, 3.5], to: [2, -4], pts: [[2.2, 2.6, 0]], types: 'er', label: 'Sternenbrücke' },
     ],
   },
+  {
+    id: 'jahrmarkt',
+    name: 'Karls Jahrmarkt',
+    tagline: 'Riesenrad, Lichterketten und eine Achterbahn ohne Fahrplan.',
+    eventName: 'Achterbahn oder Glücksrad',
+    eventHint: 'Die Bahn fährt dich ein Stück weiter, am Rad gewinnst oder verlierst du Taler.',
+    ui: { main: '#c2255c', deep: '#2b1a55', soft: '#ffe0ea' },
+    sky: ['#27306e', '#e59a8c'], sun: ['#ffc8a6', 2.7],
+    tint: '#f2e6c4', rock: '#c9a08c',
+    dusk: 0.88,
+    ground: '#6f9a4a', high: '#8db05c', side: '#8a5f4c',
+    trail: '#cdb089',
+    sea: { kind: 'fields', colors: ['#c4cfa8', '#cfc6b4', '#d8c8a4', '#e0c890'], y: -1.2 },
+    path: '#f0dcc0',
+    drop: 2.2, noise: 0.16,
+    loop: {
+      pts: [[-12, 0, 5.5], [-7, 0, 8.5], [-1.5, 0.2, 6.5], [4, 0.3, 8.5], [10, 0.3, 7.5], [13, 0.4, 2.5], [9.5, 0.6, -1],
+        [12, 0.8, -6], [6, 0.8, -8.5], [0, 0.6, -6.5], [-6, 0.6, -8.5], [-12.5, 0.4, -6], [-10, 0.1, -0.5]],
+      types: 'sbebibrbekbbreibbkbebribbekrbbib',
+    },
+    branches: [
+      { from: [-1.5, 6.5], to: [0, -6.5], pts: [[-1.8, 0.4, 2.5], [-0.6, 0.5, -2.5]], types: 'ribe', label: 'Budengasse' },
+    ],
+  },
 ];
 
 export const worldById = (id) => WORLDS.find((w) => w.id === id) || WORLDS[0];
@@ -199,6 +223,8 @@ export function buildBoard(worldId) {
     }
     prev.next.push(to.id);
   });
+  // Auf dem Jahrmarkt wechseln sich Achterbahn und Glücksrad ab.
+  if (w.id === 'jahrmarkt') nodes.filter((q) => q.type === 'event').forEach((q, i) => { q.ride = i % 2 ? 'rad' : 'bahn'; });
   const board = { world: w, nodes, curves, loopLength: n };
   cache.set(worldId, board);
   return board;

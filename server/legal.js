@@ -39,7 +39,7 @@ const datenschutz = (o) => page('Datenschutz', `
 <li><b>Spielverlauf</b>, also Züge, Taler, Kronen, Ergebnisse und Reaktionen.</li>
 <li><b>Ein zufälliger Schlüssel</b>, damit du nach einem Verbindungsabbruch deinen Platz wiederbekommst.</li>
 </ul>
-<p>Name, Foto und Spielverlauf sehen alle im selben Raum. Wer den Raumcode kennt, kann beitreten oder zuschauen. Gib ihn also nur an Leute weiter, die dein Foto sehen dürfen. Wer den Raum leitet, kann die Bilder der anderen ändern.</p>
+<p>Name, Foto und Spielverlauf sehen alle im selben Raum. Einige Minispiele wie „Wer ist das?“ spielen mit euren Fotos. Wer den Raumcode kennt, kann beitreten oder zuschauen. Gib ihn also nur an Leute weiter, die dein Foto sehen dürfen. Wer den Raum leitet, kann die Bilder der anderen ändern.</p>
 <p>Diese Daten liegen nur im Arbeitsspeicher des Servers. Verlässt du den Raum über das Menü, wird dein Foto sofort gelöscht. Sind alle Verbindungen zum Raum beendet, wird er nach etwa 15 Minuten gelöscht. Ein Neustart des Servers löscht alles sofort. Die Browser der Mitspielenden können Fotos noch bis zu einer Stunde zwischenspeichern.</p>
 <p>Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, denn ohne diese Daten kann das Spiel nicht laufen. Für dein Foto ist es deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO. Du kannst sie jederzeit widerrufen: Tippe auf dein Bild und dann auf „Foto entfernen“. Bist du noch keine 16, frag bitte vorher deine Eltern, denn dann brauchst du ihr Einverständnis.</p>
 <h3>Fotos von anderen</h3>

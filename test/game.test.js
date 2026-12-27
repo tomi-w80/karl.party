@@ -125,6 +125,35 @@ test('Beitreten, Profilbild tauschen, Wiederkommen, Rechte', { timeout: 20000 },
   } finally { app.close(); }
 });
 
+test('Jahrmarkt: Achterbahn fährt vorwärts, das Glücksrad zahlt genau das gezogene Feld', async () => {
+  const b = buildBoard('jahrmarkt'), rides = b.nodes.filter((n) => n.type === 'event');
+  assert.deepEqual(new Set(rides.map((n) => n.ride)), new Set(['bahn', 'rad']));
+  for (let k = 0; k < 40; k++) {
+    const r = new Room('RUMM', { speed: 0.0005 }), log = [];
+    r.world = 'jahrmarkt'; r.board = b;
+    const p = r.addPlayer({ bot: true }).player; p.coins = 10; r.placeCrown();
+    r.attach({ send: (s) => log.push(JSON.parse(s)), close() {} }, null);
+    p.pos = rides[k % rides.length].id; const start = p.pos, crown = distance(b, start, r.crown);
+    await r.event(p);
+    if (b.nodes[start].ride === 'bahn') {
+      const d = distance(b, start, p.pos);
+      assert.ok(d >= 1 && d <= 9, `${d} Felder`); assert.notEqual(p.pos, r.crown);
+      if (crown > 1 && crown <= 4) assert.equal(distance(b, p.pos, r.crown), 1, 'hält kurz vor Karl');
+    } else {
+      const m = log.find((q) => q.e === 'rad');
+      assert.equal(p.coins, Math.max(0, 10 + m.values[m.index])); assert.equal(p.pos, start);
+    }
+    r.destroy();
+  }
+});
+
+test('Autoscooter: Der Punkt geht an den Schnelleren', () => {
+  const a = new Arena('autoscooter', [{ id: 'a', bot: false }, { id: 'b', bot: false }], 1), [p, q] = a.ps;
+  Object.assign(p, { x: -2, z: 0, vx: 5, vz: 0, safe: 0 }); Object.assign(q, { x: 0, z: 0, vx: 0, vz: 0, safe: 0 });
+  for (let i = 0; i < 30; i++) a.step(1 / 30);
+  assert.equal(p.score, 1); assert.equal(q.score, 0);
+});
+
 test('acht Farben, acht Plätze', () => {
   const r = new Room('VOLL', { speed: 0.01 });
   for (let i = 0; i < 8; i++) assert.ok(r.addPlayer({ bot: true }).player);

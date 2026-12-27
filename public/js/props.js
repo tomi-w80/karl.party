@@ -1,6 +1,6 @@
 // Ausstattung der Welten mit den Modellen aus Blender (gebaut in tools/blender/modelle.py).
 import * as THREE from '/vendor/three.module.js';
-import { geo, part, model, prop, crowd } from './stage.js';
+import { geo, part, model, prop, crowd, calm } from './stage.js';
 import { windMat, atmosphere, FIELD } from './shaders.js';
 
 const PI = Math.PI, wind = { material: windMat };
@@ -25,6 +25,26 @@ function flags(place, pts, h, colors) {
   const [lx, lz] = pts[pts.length - 1];
   parts.push(part(geo.cyl, '#c8a878', [lx, place(lx, lz) + h / 2, lz], [0.045, h, 0.045]));
   return model(parts);
+}
+
+/** Lichterkette zwischen Masten: ein Kabel und viele kleine Glühbirnen. */
+function bulbs(scene, runs, colors = ['#ffd98a', '#ff8f7a', '#ffe9b8', '#8fd0ff', '#ffd98a', '#a8f0b8']) {
+  const at = [], cord = new THREE.MeshBasicMaterial({ color: '#2b2433' });
+  for (const [a, b, sag = 0.5] of runs) {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), n = Math.max(4, Math.round(A.distanceTo(B) / 0.42));
+    const pts = Array.from({ length: n + 1 }, (_, i) => { const p = A.clone().lerp(B, i / n); p.y -= Math.sin((i / n) * PI) * sag; return p; });
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n * 2, 0.012, 3), cord)); at.push(...pts.slice(1, -1));
+  }
+  const m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.075, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), at.length), d = new THREE.Object3D(), c = new THREE.Color();
+  at.forEach((p, i) => { d.position.copy(p); d.position.y -= 0.07; d.updateMatrix(); m.setMatrixAt(i, d.matrix); m.setColorAt(i, c.set(colors[i % colors.length])); });
+  m.computeBoundingSphere(); scene.add(m); return m;
+}
+/** Warme Lichtflecken am Boden: viel billiger als echte Lampen. */
+function pools(scene, places, r = 2.2, color = '#ffb765') {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(0.4, 'rgba(255,255,255,.2)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color, transparent: true, depthWrite: false, depthTest: true, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8, blending: THREE.AdditiveBlending }), places.length), d = new THREE.Object3D();
+  places.forEach((p, i) => { d.position.set(p.x, p.y + 0.06, p.z); d.scale.setScalar(r); d.updateMatrix(); m.setMatrixAt(i, d.matrix); }); m.computeBoundingSphere(); m.renderOrder = 1; scene.add(m);
 }
 
 /**
@@ -100,6 +120,55 @@ export const decorate = {
       const g = prop('alpen/gondel'); scene.add(g);
       anim.push((dt, t) => { const f = (t * 0.05 + o + (s > 0 ? 0.16 : 0)) % 1; curve.getPoint(s > 0 ? f : 1 - f, g.position); g.position.x += s * 0.42; g.position.y -= 0.96; g.rotation.x = Math.sin(t * 1.4 + o * 9) * 0.04; });
     }
+  },
+
+  jahrmarkt({ scene, rand, height, spots, carpet, keep, anim, board, w }) {
+    const N = board.nodes, free = (n, r) => { // freier Platz neben einem Feld
+      let best = -1, out; for (let k = 0; k < 24; k++) { const a = (k / 24) * PI * 2, x = n.x + Math.cos(a) * r, z = n.z + Math.sin(a) * r, d = Math.min(3, ...N.filter((o) => o !== n).map((o) => Math.hypot(o.x - x, o.z - z))) - Math.max(0, Math.sin(a)) * 0.5; if (d > best) { best = d; out = [x, z]; } } return out;
+    };
+    const fix = [[-6, 0.8, 2.7], [4.6, 3.6, 1.7], [1.5, 2.6, 1.5], [1.9, -1.2, 1.5], [-4.4, -3, 1.5], [6.6, -4.2, 1.7]];
+    const rides = N.filter((n) => n.ride).map((n) => ({ n, at: free(n, 1.75) })), lamps = N.filter((n, i) => i % 4 === 1 && !n.ride).map((n) => free(n, 1.35));
+    keep(...fix, ...rides.map((q) => [...q.at, 1.2]), ...lamps.map((q) => [...q, 0.8]));
+    const put = (id, x, z, r = 0, o) => { const m = prop(`jahrmarkt/${id}`, o); m.position.set(x, height(x, z), z); m.rotation.y = r; scene.add(m); return m; };
+    // Fahrgeschäfte
+    const karussell = put('karussell', -6, 0.8); anim.push((dt) => { karussell.rotation.y += dt * 0.5; });
+    put('zelt', 4.6, 3.6).scale.setScalar(1.45); put('zelt', 6.6, -4.2, 1).scale.setScalar(1.3);
+    put('bude_zucker', 1.5, 2.6, -0.5); put('bude_lose', 1.9, -1.2, -0.35); put('bude_dosen', -4.4, -3, 0.25);
+    const wheel = new THREE.Group(), rim = prop('jahrmarkt/riesenrad_rad'); wheel.add(prop('jahrmarkt/riesenrad_gestell'), rim); rim.position.y = 5.5; wheel.position.set(-3.5, w.sea.y, -14.2); wheel.scale.setScalar(1.3); scene.add(wheel);
+    const cabins = Array.from({ length: 10 }, (_, i) => { const g = prop(`jahrmarkt/gondel_${['rot', 'gelb', 'blau'][i % 3]}`); wheel.add(g); return g; });
+    anim.push((dt, t) => { rim.rotation.z += dt * 0.16; cabins.forEach((g, i) => { const a = rim.rotation.z + ((i + 0.5) / 10) * PI * 2; g.position.set(Math.cos(a) * 4.1, 5.5 + Math.sin(a) * 4.1, 0); g.rotation.z = Math.sin(t * 1.3 + i) * 0.05; }); });
+    // Achterbahn hinter dem Platz
+    const y = w.sea.y, line = new THREE.CatmullRomCurve3([[4, 1.2, -13], [9, 1.4, -13.2], [14, 5.6, -13], [18, 2, -9], [19, 0.9, -2], [20.5, 3.4, 4], [23.5, 1.6, 0], [22.5, 3.6, -9], [18, 6.6, -16], [11, 2.2, -17.6], [6, 4.4, -17.4], [2.6, 1.6, -15.6]].map(([a, b, c]) => new THREE.Vector3(a, y + b, c)), true);
+    const steel = new THREE.MeshStandardMaterial({ color: '#e6ded2', roughness: 0.4, metalness: 0.2 }), wood = new THREE.MeshStandardMaterial({ color: '#c9333a', roughness: 0.6 });
+    const off = (f, k) => { const p = line.getPointAt(f % 1), t = line.getTangentAt(f % 1); return p.add(new THREE.Vector3(-t.z, 0, t.x).normalize().multiplyScalar(k)); };
+    for (const k of [-0.24, 0.24]) scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 110 }, (_, i) => off(i / 110, k)), true), 260, 0.05, 5, true), steel));
+    const d = new THREE.Object3D(), ties = new THREE.InstancedMesh(new THREE.BoxGeometry(0.6, 0.06, 0.1), wood, 150), legs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.08, 1, 6).translate(0, -0.5, 0), steel, 34);
+    for (let i = 0; i < 150; i++) { const f = i / 150, t = line.getTangentAt(f); d.position.copy(line.getPointAt(f)); d.position.y -= 0.06; d.rotation.set(0, Math.atan2(t.x, t.z), 0); d.scale.set(1, 1, 1); d.updateMatrix(); ties.setMatrixAt(i, d.matrix); }
+    for (let i = 0; i < 34; i++) { d.position.copy(line.getPointAt(i / 34)); d.position.y -= 0.08; d.rotation.set(0, 0, 0); d.scale.set(1, d.position.y - y + 0.2, 1); d.updateMatrix(); legs.setMatrixAt(i, d.matrix); }
+    for (const m of [ties, legs]) { m.computeBoundingSphere(); scene.add(m); }
+    const train = Array.from({ length: 4 }, () => { const m = prop('jahrmarkt/wagen'); m.scale.setScalar(1.15); scene.add(m); return m; }); let run = 0, v = 0.05;
+    anim.push((dt) => { // bergab schneller, bergauf langsamer
+      const slope = line.getTangentAt(run % 1).y; v += (0.055 - slope * 0.045 - v) * Math.min(1, dt * 1.5); run = (run + dt * v) % 1;
+      train.forEach((m, i) => { const f = (run - i * 0.0155 + 1) % 1, p = line.getPointAt(f); m.position.copy(p); m.lookAt(p.add(line.getTangentAt(f))); });
+    });
+    // An den Ereignisfeldern steht, was einen dort erwartet
+    for (const { n, at: [x, z] } of rides) {
+      if (n.ride === 'rad') { const s = 0.82, a = put('gluecksrad_fuss', x, z), b = prop('jahrmarkt/gluecksrad'); a.scale.setScalar(s); b.scale.setScalar(s); b.position.set(x, a.position.y + 1.7 * s, z + 0.1); scene.add(b); anim.push((dt, t) => { b.rotation.z -= dt * (0.4 + Math.max(0, Math.sin(t * 0.6 + n.id)) * 3); }); } else {
+        const a = put('wagen', x, z, Math.atan2(n.x - x, n.z - z) + PI / 2); a.position.y += 0.12; a.scale.setScalar(1.15);
+        const r = model([-0.25, 0.25].map((k) => part(geo.box, '#e6ded2', [k, 0.06, 0], [0.07, 0.09, 2.1])).concat([-0.8, -0.3, 0.3, 0.8].map((k) => part(geo.box, '#c9333a', [0, 0.02, k], [0.66, 0.06, 0.12])))); r.position.set(x, height(x, z), z); r.rotation.y = a.rotation.y; scene.add(r);
+      }
+    }
+    // Laternen, Lichterketten, Lichtflecken
+    const post = lamps.map(([x, z], i) => ({ x, y: height(x, z), z, r: i * 0.8 })); scene.add(crowd('jahrmarkt/laterne', post));
+    const top = (x, z, h) => [x, height(x, z) + h, z], runs = [[top(1.5, 2.6, 2.95), top(1.9, -1.2, 2.95), 0.35], [top(-6, 0.8, 3.7), top(-4.4, -3, 2.8), 0.6], [top(4.6, 3.6, 2.9), top(1.5, 2.6, 2.95), 0.4], [top(6.6, -4.2, 2.6), top(1.9, -1.2, 2.95), 0.6]];
+    for (let i = 0; i < post.length; i++) { const a = post[i], b = post[(i + 1) % post.length]; if (Math.hypot(a.x - b.x, a.z - b.z) < 8.5) runs.push([[a.x, a.y + 2.2, a.z], [b.x, b.y + 2.2, b.z], 0.5]); }
+    const lit = bulbs(scene, runs), base = new THREE.Color(); if (!calm) anim.push((dt, t) => { base.setScalar(0.9 + Math.sin(t * 2.2) * 0.1); lit.material.color.copy(base); });
+    pools(scene, [...post, ...fix.slice(2, 5).map(([x, z]) => ({ x: x - 0.4, y: height(x - 0.4, z + 1), z: z + 1 }))]);
+    for (const [x, z, h, c, p] of [[-6, 0.8, 4.6, '#ffb060', 34], [1.2, 1, 3.4, '#ff9d70', 26]]) { const l = new THREE.PointLight(c, p, 9); l.position.set(x, height(x, z) + h, z + 1.6); scene.add(l); }
+    // Grün und Umgebung
+    scene.add(crowd('jahrmarkt/baum1', spots(9, { tall: true, min: 1.8, lo: 0.8, hi: 1.1 }), wind), crowd('jahrmarkt/busch', spots(16, { min: 1.35, lo: 0.8, hi: 1.2 }), wind), crowd('jahrmarkt/ballons', spots(6, { tall: true, min: 1.7, lo: 0.95, hi: 1.15 }), wind), extra('jahrmarkt/gras', carpet(380, { lo: 0.55, hi: 1.1 })));
+    const town = []; for (let i = 0; i < 90 && town.length < 54; i++) { const a = rand() * PI * 2, r = 27 + rand() * 24, x = Math.cos(a) * r, z = Math.sin(a) * r; if (town.every((q) => Math.hypot(q.x - x, q.z - z) > 4.2)) town.push({ x, y, z, r: Math.round(rand() * 3) * PI / 2 + 0.3, s: rand.range(1.1, 1.6) }); }
+    scene.add(...mixed(['jahrmarkt/haus1', 'jahrmarkt/haus2'], town, { shadow: false }), crowd('jahrmarkt/baum1', Array.from({ length: 14 }, () => { const a = rand() * PI * 2, r = 22 + rand() * 16; return { x: Math.cos(a) * r * 1.1, y, z: Math.sin(a) * r, r: a * 9, s: rand.range(1, 1.5) }; }), { ...wind, shadow: false }));
   },
 
   weltraum({ scene, rand, anim }) {

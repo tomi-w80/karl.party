@@ -373,6 +373,19 @@ def zinnen(m, x, y, z, rad, n, t):
     for i, (a, b) in enumerate(kreis(n, rad)): m.box((x + a, y + b, z), (0.2, 0.32, 0.34), 'mauer', t, (0, 0, math.atan2(b, a)), 0.02, wander=0.05)
 
 
+def zelt(t):
+    seed(48); m = Modell(); bm = bmesh.new(); n = 24; rings = []
+    for r, z in ((0.92, 0.0), (0.9, 0.62), (1.02, 0.66), (0.62, 1.0), (0.32, 1.35), (0.1, 1.75), (0.04, 1.86)): rings.append([bm.verts.new((cos(i / n * 2 * PI) * r * (1 + 0.035 * cos(i * PI)), sin(i / n * 2 * PI) * r * (1 + 0.035 * cos(i * PI)), z)) for i in range(n)])
+    for a, b in zip(rings, rings[1:]):
+        for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    m.netz(bm, 'glatt', t, 40, facecol=lambda v, f: farbe('#f3ead6') if int((math.atan2(f.calc_center_median().y, f.calc_center_median().x) + PI) / (2 * PI) * 12) % 2 else farbe(t))
+    for x, y in kreis(12, 1.0, PI / 12): m.flaeche([(x * 1.02, y * 1.02, 0.67), (x * 1.02 - y * 0.2, y * 1.02 + x * 0.2, 0.67), (x * 1.03 - y * 0.1, y * 1.03 + x * 0.1, 0.52)][::-1], 'glatt', t)
+    m.flaeche([(-0.2, -0.95, 0.0), (0.2, -0.95, 0.0), (0.0, -0.93, 0.6)], 'glatt', '#2c2128'); m.rohr([(0, 0, 1.8), (0, 0, 2.25)], 0.02, 'holz', '#b58453', 6); m.ball((0, 0, 1.92), 0.05, 'metall', '#e4b43e', 1)
+    for sg in (1, -1): m.flaeche([(0.02, 0, 2.22), (0.02, 0, 2.02), (0.38, 0.03, 2.12)][::sg], 'glatt', t)
+    for x, y in kreis(6, 1.0): m.rohr([(x, y, 0.66), (x * 1.4, y * 1.4, 0.0)], 0.008, 'glatt', '#d8ccb0', 4, False)
+    return m.fertig(0.8, 0.8)
+
+
 def burg():
     out = {'eiche1': baum(41, EICHE, 0, 1.0), 'eiche2': baum(42, ('#74903a', '#cdc75c'), 0, 1.08), 'busch': busch(43, ('#456330', '#8a9d4c')), 'gras': halme(44, 11, 0.4, ('#55753a', '#b3bb66')), 'steine': steine(45, '#e8dcea')}
     seed(46); m = Modell(); S = '#d9cfd6'; D = '#b9adb8'
@@ -418,17 +431,7 @@ def burg():
             for a, b in kreis(8, 1): m.rohr([(x, y + a * 0.05, 0.33 + b * 0.05), (x, y + a * 0.28, 0.33 + b * 0.28)], 0.022, 'holz', H, 5, False)
     for x, y, z in ((1.05, 0.5, 0.17), (1.3, 0.2, 0.17), (0.95, 0.12, 0.17), (1.1, 0.3, 0.42)): m.ball((x, y, z), 0.18, 'fels', '#b9aeb8', 2, 0.08)
     out['katapult'] = m.fertig(0.8, 0.7)
-    for name, t in (('zelt_rot', '#b93a34'), ('zelt_gelb', '#d8a033')):
-        seed(48); m = Modell(); bm = bmesh.new(); n = 24; rings = []
-        for r, z in ((0.92, 0.0), (0.9, 0.62), (1.02, 0.66), (0.62, 1.0), (0.32, 1.35), (0.1, 1.75), (0.04, 1.86)): rings.append([bm.verts.new((cos(i / n * 2 * PI) * r * (1 + 0.035 * cos(i * PI)), sin(i / n * 2 * PI) * r * (1 + 0.035 * cos(i * PI)), z)) for i in range(n)])
-        for a, b in zip(rings, rings[1:]):
-            for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
-        m.netz(bm, 'glatt', t, 40, facecol=lambda v, f: farbe('#f3ead6') if int((math.atan2(f.calc_center_median().y, f.calc_center_median().x) + PI) / (2 * PI) * 12) % 2 else farbe(t))
-        for x, y in kreis(12, 1.0, PI / 12): m.flaeche([(x * 1.02, y * 1.02, 0.67), (x * 1.02 - y * 0.2, y * 1.02 + x * 0.2, 0.67), (x * 1.03 - y * 0.1, y * 1.03 + x * 0.1, 0.52)][::-1], 'glatt', t)
-        m.flaeche([(-0.2, -0.95, 0.0), (0.2, -0.95, 0.0), (0.0, -0.93, 0.6)], 'glatt', '#2c2128'); m.rohr([(0, 0, 1.8), (0, 0, 2.25)], 0.02, 'holz', '#b58453', 6); m.ball((0, 0, 1.92), 0.05, 'metall', '#e4b43e', 1)
-        for sg in (1, -1): m.flaeche([(0.02, 0, 2.22), (0.02, 0, 2.02), (0.38, 0.03, 2.12)][::sg], 'glatt', t)
-        for x, y in kreis(6, 1.0): m.rohr([(x, y, 0.66), (x * 1.4, y * 1.4, 0.0)], 0.008, 'glatt', '#d8ccb0', 4, False)
-        out[name] = m.fertig(0.8, 0.8)
+    out['zelt_rot'] = zelt('#b93a34'); out['zelt_gelb'] = zelt('#d8a033')
     seed(49); m = Modell(); m.rohr([(0, 0, -0.55), (0, 0, 0)], [0.035, 0.05], 'holz', '#7a5230', 7); m.dreh([(0.05, -0.02), (0.11, 0.1), (0.09, 0.1), (0.04, 0.02)], (0, 0, 0), 'metall', '#4e5159', 10); out['fackel'] = m.fertig(0.5, 0.3, False)
     return out
 
@@ -565,7 +568,177 @@ def weltraum():
     return out
 
 
-WELTEN = dict(allgemein=allgemein, garten=garten, nordsee=nordsee, burg=burg, alpen=alpen, weltraum=weltraum)
+# ==================== Karls Jahrmarkt ====================
+BUNT = ('#c9333a', '#e3a92f', '#2f62b5', '#2c8f63', '#c2477f', '#7b4bb0')
+
+
+def schirm(m, r0, r1, z0, z1, t, hell='#f4ecda', n=24, tief=0.16, c=(0, 0)):
+    """Gestreiftes Kegeldach mit Volant."""
+    P = lambda r, z, i: Vector((c[0] + cos(i / n * 2 * PI) * r, c[1] + sin(i / n * 2 * PI) * r, z)); prof = [(r1, z1), (r1 + (r0 - r1) * 0.3, z1 + (z0 - z1) * 0.5), (r1 + (r0 - r1) * 0.65, z1 + (z0 - z1) * 0.82), (r0, z0)]
+    for i in range(n):
+        f = t if (i // 2) % 2 else hell
+        for (ra, za), (rb, zb) in zip(prof, prof[1:]):
+            q = [P(ra, za, i), P(rb, zb, i), P(rb, zb, i + 1), P(ra, za, i + 1)]; m.flaeche(q, 'glatt', f); m.flaeche(q[::-1], 'glatt', heller(f, 0.7))
+        g = hell if (i // 2) % 2 else t; q = [P(r0, z0, i), P(r0 * 1.01, z0 - tief * 0.6, i), P(r0 * 1.01, z0 - tief, i + 0.5), P(r0 * 1.01, z0 - tief * 0.6, i + 1), P(r0, z0, i + 1)]; m.flaeche(q, 'glatt', g, [(0, 0)] * 5); m.flaeche(q[::-1], 'glatt', heller(g, 0.7), [(0, 0)] * 5)
+
+
+def riesenrad():
+    out = {}; seed(80); m = Modell(); W = '#e9e4da'
+    for y in (-0.82, 0.82):
+        for sg in (-1, 1):
+            m.rohr([(sg * 2.3, y * 1.35, -0.1), (sg * 0.12, y, 5.5)], [0.13, 0.1], 'metall', W, 8); m.box((sg * 2.3, y * 1.35, 0.06), (0.5, 0.5, 0.3), 'fels', '#b9b2ac', b=0.03)
+        for z in (1.5, 3.1): k = 2.3 * (1 - z / 5.5) + 0.1; m.rohr([(-k, y * (1.35 - 0.35 * z / 5.5), z), (k, y * (1.35 - 0.35 * z / 5.5), z)], 0.055, 'metall', W, 6)
+        m.rohr([(-1.75, y * 1.28, 1.5), (1.05, y * 1.15, 3.1)], 0.035, 'metall', W, 5); m.rohr([(1.75, y * 1.28, 1.5), (-1.05, y * 1.15, 3.1)], 0.035, 'metall', W, 5)
+    m.rohr([(0, -1.0, 5.5), (0, 1.0, 5.5)], 0.17, 'metall', '#8d8f98', 12); m.box((0, 0, 0.1), (3.4, 2.0, 0.3), 'dielen', '#c9a77c', b=0.03)
+    for y in (-0.98, ): 
+        for x in (-1.6, -0.8, 0.8, 1.6): m.rohr([(x, y, 0.2), (x, y, 0.75)], 0.025, 'metall', '#d9b45a', 6)
+        for sg in (-1, 1): m.rohr([(sg * 1.6, y, 0.75), (sg * 0.8, y, 0.75)], 0.025, 'metall', '#d9b45a', 6)
+    out['riesenrad_gestell'] = m.fertig(0.7, 1.2)
+    m = Modell(); R = 4.1; n = 40
+    for y in (-0.5, 0.5):
+        for r, d in ((R, 0.06), (R - 0.55, 0.04)): m.rohr([(cos(i / n * 2 * PI) * r, y, sin(i / n * 2 * PI) * r) for i in range(n + 1)], d, 'metall', '#f0ebe0', 6, False)
+        for i in range(10):
+            a = i / 10 * 2 * PI; d = Vector((cos(a), 0, sin(a))); m.rohr([d * 0.25 + Vector((0, y * 0.9, 0)), d * R + Vector((0, y, 0))], 0.045, 'metall', '#c9333a' if i % 2 else '#f0ebe0', 6, False)
+            e = Vector((cos(a + PI / 10), 0, sin(a + PI / 10))); m.rohr([d * (R - 0.55) + Vector((0, y, 0)), e * R + Vector((0, y, 0)), Vector((cos(a + PI / 5), 0, sin(a + PI / 5))) * (R - 0.55) + Vector((0, y, 0))], 0.022, 'metall', '#f0ebe0', 4, False)
+        m.dreh([(0.0, 0.0), (0.42, 0.0), (0.5, 0.05), (0.3, 0.16), (0, 0.18)], (0, y, 0), 'metall', '#e3a92f', 20, (PI / 2 if y < 0 else -PI / 2, 0, 0))
+    for i in range(20): a = i / 20 * 2 * PI; m.rohr([(cos(a) * R, -0.5, sin(a) * R), (cos(a) * R, 0.5, sin(a) * R)], 0.03, 'metall', '#f0ebe0', 5, False)
+    for i in range(n): a = (i + 0.5) / n * 2 * PI; m.ball((cos(a) * R, -0.57, sin(a) * R), 0.055, 'leuchtet', '#ffe2a0', 1)
+    out['riesenrad_rad'] = m.fertig(0.35, 0.4, False, 20)
+    for name, t in (('gondel_rot', '#c9333a'), ('gondel_gelb', '#e3a92f'), ('gondel_blau', '#2f62b5')):
+        m = Modell(); m.rohr([(0, -0.46, 0), (0, 0.46, 0)], 0.035, 'metall', '#8d8f98', 6); m.rohr([(0, 0, 0), (0, 0, -0.95)], 0.025, 'metall', '#8d8f98', 6)
+        m.dreh([(0, -1.02), (0.3, -1.0), (0.42, -0.86), (0.44, -0.6), (0.41, -0.6), (0.38, -0.84), (0, -0.88)], (0, 0, 0), 'glatt', t, 18); m.dreh([(0.45, -0.63), (0.47, -0.6), (0.45, -0.57), (0.42, -0.6), (0.45, -0.63)], (0, 0, 0), 'metall', '#f0ebe0', 18)
+        schirm(m, 0.48, 0.04, -0.22, -0.02, t, n=16, tief=0.07)
+        for x, y in kreis(4, 0.41, PI / 4): m.rohr([(x, y, -0.6), (x, y, -0.22)], 0.014, 'metall', '#f0ebe0', 4, False)
+        out[name] = m.fertig(0.55, 0.4, False, 20)
+    return out
+
+
+def pferd(m, x, y, a, z, t):
+    """Karussellpferd an der Stange, läuft gegen den Uhrzeigersinn."""
+    o = Modell(); G = '#e3b04a'
+    o.ball((0, 0, 0.5), (0.13, 0.29, 0.14), 'glatt', t, 2); o.rohr([(0, -0.2, 0.55), (0, -0.33, 0.74), (0, -0.36, 0.86)], [0.095, 0.075, 0.06], 'glatt', t, 7); o.ball((0, -0.45, 0.84), (0.05, 0.13, 0.06), 'glatt', t, 2, r=(0.45, 0, 0))
+    for sg in (-1, 1):
+        o.rohr([(sg * 0.07, -0.2, 0.44), (sg * 0.08, -0.36, 0.33), (sg * 0.08, -0.3, 0.2)], [0.05, 0.035, 0.025], 'glatt', t, 5); o.rohr([(sg * 0.07, 0.2, 0.44), (sg * 0.08, 0.32, 0.34), (sg * 0.08, 0.42, 0.2)], [0.055, 0.035, 0.025], 'glatt', t, 5)
+        o.blatt(Vector((sg * 0.03, -0.37, 0.9)), Vector((sg * 0.2, 0, 1)), Vector((0, -1, 0)), 0.08, 0.04, t, 'glatt'); o.ball((sg * 0.045, -0.47, 0.87), 0.012, 'glatt', '#1c1418', 1)
+    o.rohr([(0, -0.18, 0.66), (0, -0.27, 0.8), (0, -0.33, 0.92)], [0.03, 0.045, 0.02], 'glatt', '#5a3524', 5); o.rohr([(0, 0.27, 0.55), (0, 0.38, 0.5), (0, 0.42, 0.34)], [0.03, 0.04, 0.012], 'glatt', '#5a3524', 5)
+    o.ball((0, 0.02, 0.6), (0.14, 0.13, 0.07), 'glatt', '#b0282f', 2); o.dreh([(0.135, 0), (0.15, 0.02), (0.135, 0.04)], (0, 0.02, 0.46), 'metall', G, 12, s=(1, 1, 1)); o.rohr([(0, 0.02, 0.0 - z), (0, 0.02, 2.05 - z)], 0.018, 'metall', G, 6, False)
+    m.dazu(o, (x, y, 0.28 + z), a)
+
+
+def karussell():
+    seed(82); m = Modell(); m.dreh([(0, 0), (1.95, 0), (2.02, 0.06), (2.02, 0.2), (1.95, 0.26), (0, 0.26)], (0, 0, 0), 'dielen', '#c08a58', 32)
+    m.dreh([(2.03, 0.05), (2.05, 0.13), (2.03, 0.21)], (0, 0, 0), 'metall', '#e3b04a', 32)
+    m.dreh([(0.5, 0.26), (0.56, 0.36), (0.5, 0.5), (0.5, 1.9), (0.62, 2.15), (0.62, 2.35)], (0, 0, 0), 'glatt', '#f0e6d2', 8, glatt=20)
+    for x, y in kreis(8, 0.475, PI / 8): a = math.atan2(y, x); m.box((x, y, 1.2), (0.03, 0.27, 1.05), 'metall', '#9fc4d8', (0, 0, a), 0.0); m.box((x * 0.995, y * 0.995, 1.2), (0.025, 0.33, 1.2), 'metall', '#e3b04a', (0, 0, a), 0.0)
+    schirm(m, 2.12, 0.08, 2.4, 3.45, '#c2404a', n=32, tief=0.26); m.dreh([(0.1, 3.4), (0.14, 3.5), (0.05, 3.6), (0.09, 3.72), (0, 3.9)], (0, 0, 0), 'metall', '#e3b04a', 12)
+    m.dreh([(2.13, 2.36), (2.17, 2.42), (2.13, 2.48)], (0, 0, 0), 'metall', '#e3b04a', 32)
+    for x, y in kreis(24, 2.17): m.ball((x, y, 2.42), 0.05, 'leuchtet', '#ffe2a0', 1)
+    for i, (x, y) in enumerate(kreis(8, 1.5)): pferd(m, x, y, i / 8 * 2 * PI + PI, (0.0, 0.22, 0.1, 0.3)[i % 4], ('#f4efe6', '#3d2f2b', '#e8d3b0', '#8a5a3c')[i % 4])
+    return m.fertig(0.7, 0.9, strahlen=22)
+
+
+def bude(t, art):
+    """Verkaufsbude: offen nach vorn, gestreifte Markise, Lichterkette, Auslage."""
+    seed(83 + len(art)); m = Modell(); H = '#a87848'; hell = '#f4ecda'
+    m.box((0, 0.1, 0.05), (2.0, 1.3, 0.1), 'dielen', '#b99a70', b=0.02)
+    for sg in (-1, 1):
+        m.box((sg * 0.96, 0.15, 1.0), (0.07, 1.1, 1.9), 'holz', heller(t, 0.95), b=0.015, faser=2); m.box((sg * 0.96, -0.6, 1.05), (0.08, 0.08, 2.0), 'holz', hell, b=0.015)
+    m.box((0, 0.72, 1.05), (1.95, 0.07, 2.0), 'holz', heller(t, 0.8), b=0.01, faser=2); m.box((0, -0.42, 0.5), (1.9, 0.1, 0.85), 'holz', t, b=0.02, faser=2); m.box((0, -0.45, 0.95), (2.06, 0.36, 0.07), 'holz', '#e0bd8c', b=0.02)
+    for i in range(6): m.box((-0.8 + i * 0.32, -0.48, 0.48), (0.05, 0.02, 0.7), 'holz', hell, b=0)
+    n = 10; x0 = -1.12; w = 2.24 / n
+    for i in range(n):
+        f = t if i % 2 else hell; a, b = x0 + i * w, x0 + (i + 1) * w; P = [(0.85, 2.42), (0.1, 2.34), (-0.6, 2.14), (-0.98, 1.94)]
+        for (ya, za), (yb, zb) in zip(P, P[1:]): q = [(a, ya, za), (a, yb, zb), (b, yb, zb), (b, ya, za)]; m.flaeche(q, 'glatt', f); m.flaeche(q[::-1], 'glatt', heller(f, 0.6))
+        q = [(a, -0.98, 1.94), (a, -0.99, 1.82), ((a + b) / 2, -0.99, 1.74), (b, -0.99, 1.82), (b, -0.98, 1.94)]; m.flaeche(q, 'glatt', f, [(0, 0)] * 5); m.flaeche(q[::-1], 'glatt', heller(f, 0.6), [(0, 0)] * 5)
+    for i in range(9): m.ball((-1.0 + i * 0.25, -1.01, 1.97), 0.042, 'leuchtet', '#ffe2a0', 1)
+    m.box((0, 0.6, 1.95), (1.8, 0.05, 0.05), 'leuchtet', '#ffd9a0', b=0)
+    for z in (1.15, 1.6): m.box((0, 0.6, z), (1.8, 0.26, 0.04), 'holz', H, b=0.01)
+    if art == 'zucker':
+        for i in range(6): x = -0.75 + i * 0.3; m.rohr([(x, -0.42, 0.98), (x, -0.42, 1.2)], 0.012, 'holz', hell, 4); m.ball((x, -0.42, 1.34), (0.13, 0.13, 0.16), 'schnee', ('#f3a6c8', '#f7d6e4', '#a8d8ee')[i % 3], 2, 0.18, 3)
+        for i in range(7):
+            for z in (1.17, 1.62): m.dreh([(0, 0), (0.07, 0), (0.08, 0.14), (0.06, 0.2), (0, 0.21)], (-0.72 + i * 0.24, 0.58, z), 'glatt', BUNT[(i + int(z * 3)) % 6], 9)
+        m.rohr([(0.55, 0.3, 2.3), (0.55, 0.3, 2.75)], 0.035, 'holz', hell, 6); m.ball((0.55, 0.3, 3.08), (0.38, 0.38, 0.42), 'schnee', '#f3a6c8', 3, 0.16, 2.4)
+    elif art == 'dosen':
+        for r in range(3):
+            for i in range(3 - r): m.dreh([(0, 0), (0.075, 0), (0.08, 0.01), (0.08, 0.2), (0.075, 0.21), (0, 0.21)], (-0.5 + (i + r / 2) * 0.17 + 0.32, 0.56, 1.17 + r * 0.212), 'metall', BUNT[(i + r) % 3], 10)
+        for x in (-0.62, 0.66): m.ball((x, 0.55, 1.78), (0.15, 0.13, 0.16), 'glatt', '#a9713f', 2); m.ball((x, 0.5, 1.98), 0.11, 'glatt', '#a9713f', 2); m.ball((x - 0.08, 0.5, 2.06), 0.04, 'glatt', '#a9713f', 1); m.ball((x + 0.08, 0.5, 2.06), 0.04, 'glatt', '#a9713f', 1); m.ball((x, 0.4, 1.96), 0.05, 'glatt', '#e6c69a', 1)
+        for i in range(4): m.ball((0.3 + i * 0.13, -0.45, 1.04), 0.055, 'glatt', ('#d8463f', '#f4ecda')[i % 2], 1)
+    else:
+        for i in range(8):
+            for z in (1.17, 1.62): c = BUNT[(i * 2 + int(z * 2)) % 6]; m.box((-0.75 + i * 0.215, 0.58, z + 0.09), (0.16, 0.16, 0.16), 'glatt', c, (0, 0, uni(-0.3, 0.3)), 0.01); m.box((-0.75 + i * 0.215, 0.58, z + 0.09), (0.035, 0.168, 0.168), 'glatt', hell, b=0)
+        m.dreh([(0, 0), (0.17, 0), (0.2, 0.26), (0.19, 0.27), (0.16, 0.05), (0, 0.04)], (-0.5, -0.45, 0.98), 'glatt', '#2f62b5', 14)
+        for i in range(14): d = zufall(); m.box((-0.5 + d.x * 0.1, -0.45 + d.y * 0.1, 1.2 + abs(d.z) * 0.05), (0.09, 0.05, 0.012), 'glatt', BUNT[i % 6], (d.x, d.y, d.z * 3), 0)
+    return m.fertig(0.8, 0.8, strahlen=26)
+
+
+def rahmen_scooter():
+    m = Modell(); X, Y = 5.28, 7.88
+    for sg in (-1, 1):
+        for L, pos, dr in ((2 * Y, (sg * X, 0), PI / 2), (2 * X, (0, sg * Y), 0)):
+            n = round(L / 0.98)
+            for i in range(n):
+                q = -L / 2 + (i + 0.5) * L / n; c = (pos[0], q) if dr else (q, pos[1]); s = (0.3, L / n * 0.98) if dr else (L / n * 0.98, 0.3); m.box((*c, 0.24), (*s, 0.5), 'glatt', ('#c9333a', '#f4ecda')[i % 2], b=0.03)
+            a, b = (((pos[0], -L / 2, 0.2), (pos[0], L / 2, 0.2)) if dr else ((-L / 2, pos[1], 0.2), (L / 2, pos[1], 0.2))); off = Vector((-sg * 0.2, 0, 0)) if dr else Vector((0, -sg * 0.2, 0)); m.rohr([Vector(a) + off, Vector(b) + off], 0.1, 'glatt', '#26242c', 8)
+            a, b = [(v[0], v[1], 0.52) for v in (a, b)]; m.rohr([a, b], 0.05, 'metall', '#e3b04a', 6)
+            for i in range(n): f = (i + 0.5) / n; m.ball((a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, 0.6), 0.075, 'leuchtet', '#ffe2a0', 1)
+    for x in (-X, X):
+        for y in (-Y, Y): m.zyl((x, y, 0), 0.24, 0.8, 'glatt', '#2f62b5', seg=14, b=0.03); m.ball((x, y, 0.95), 0.2, 'leuchtet', '#ffd27a', 2)
+    m.box((0, 0, -0.3), (2 * X, 2 * Y, 0.5), 'dielen', '#8a6a4c', b=0.02, teil=2.5); return m.fertig(0.6, 0.6, False, 20)
+
+
+def scooter():
+    m = Modell(); n = 26; E = lambda i, a, b, z: (cos(i / n * 2 * PI) * a, sin(i / n * 2 * PI) * b, z)
+    m.rohr([E(i, 0.5, 0.68, 0.2) for i in range(n + 1)], 0.115, 'glatt', '#26242c', 8, False); m.rohr([E(i, 0.605, 0.79, 0.2) for i in range(n + 1)], 0.022, 'metall', '#e6e2da', 5, False); m.dreh([(0, 0.06), (0.46, 0.08), (0, 0.1)], (0, 0, 0), 'glatt', '#26242c', 16, s=(1, 1.35, 1))
+    m.rohr([(0, 0.52, 0.4), (0, 0.56, 1.3), (0, 0.6, 2.35)], [0.028, 0.02, 0.016], 'metall', '#c9ccd4', 6); m.box((0, 0.6, 2.36), (0.26, 0.05, 0.03), 'metall', '#e3b04a', b=0)
+    for sg in (-1, 1): m.dreh([(0, 0.05), (0.06, 0.04), (0.085, 0), (0, 0)], (sg * 0.24, -0.6, 0.42), 'leuchtet', '#fff0c4', 10, (PI / 2 - 0.4, 0, 0)); m.ball((sg * 0.3, 0.6, 0.38), 0.045, 'leuchtet', '#ff5a4a', 1)
+    m.rohr([(0.13 * cos(i / 12 * 2 * PI), -0.2 + 0.1 * sin(i / 12 * 2 * PI), 0.72 + 0.08 * sin(i / 12 * 2 * PI)) for i in range(13)], 0.018, 'glatt', '#26242c', 5, False)
+    a = m.fertig(0.6, 0.5, True, 26); m = Modell()
+    m.dreh([(0, 0.14), (0.94, 0.14), (1.0, 0.24), (0.98, 0.42), (0.86, 0.5), (0.72, 0.48), (0.66, 0.34), (0, 0.32)], (0, 0, 0), 'glatt', '#ffffff', 26, s=(0.48, 0.66, 1)); m.ball((0, -0.36, 0.42), (0.33, 0.3, 0.17), 'glatt', '#ffffff', 3); m.box((0, 0.42, 0.62), (0.56, 0.12, 0.4), 'glatt', '#ffffff', (-0.18, 0, 0), 0.05)
+    return a, m.fertig(0.6, 0.5, True, 26)
+
+
+def haus(s, wand, dach):
+    """Einfaches Haus für die Stadt in der Ferne, mit erleuchteten Fenstern."""
+    seed(s); m = Modell(); B, T, h = uni(1.6, 2.2), uni(1.3, 1.7), uni(1.4, 2.0); m.box((0, 0, h / 2), (B, T, h), 'glatt', wand, b=0)
+    for sg in (-1, 1): m.flaeche([(-sg * B / 2 * 1.08, -sg * T / 2 * 1.12, h - 0.05), (sg * B / 2 * 1.08, -sg * T / 2 * 1.12, h - 0.05), (sg * B / 2 * 1.08, 0, h + T * 0.62), (-sg * B / 2 * 1.08, 0, h + T * 0.62)], 'ziegel', dach, [(0, 0), (2, 0), (2, 1), (0, 1)]); m.flaeche([(sg * B / 2, -sg * T / 2, h), (sg * B / 2, sg * T / 2, h), (sg * B / 2, 0, h + T * 0.58)], 'glatt', wand)
+    for sg in (-1, 1):
+        for x in (-0.3, 0.3):
+            for z in (0.5, 1.15):
+                if z + 0.2 < h: m.box((x * B, sg * T / 2, z), (0.24, 0.03, 0.34), 'leuchtet' if rnd.random() < 0.7 else 'glatt', '#ffc36b', b=0)
+    for x in (-1, 1): m.box((x * B / 2, 0, 0.9), (0.03, 0.24, 0.34), 'leuchtet', '#ffc36b', b=0)
+    m.box((B * 0.25, T * 0.15, h + T * 0.55), (0.18, 0.18, 0.6), 'mauer', '#a8806a', b=0); return m.fertig(0.5, 0.8, strahlen=16)
+
+
+def jahrmarkt():
+    out = {'baum1': baum(91, ('#4a7a34', '#9cbf5a'), 0, 1.05), 'busch': busch(92, ('#3f6f30', '#86b152')), 'gras': halme(93, 11, 0.34, ('#47702f', '#9dbb5c')), 'zelt': zelt('#b9303c')}
+    out.update(riesenrad()); out['karussell'] = karussell()
+    out['bude_zucker'] = bude('#c2477f', 'zucker'); out['bude_dosen'] = bude('#2f62b5', 'dosen'); out['bude_lose'] = bude('#c9333a', 'lose')
+    # Glücksrad
+    m = Modell()
+    for sg in (-1, 1): m.rohr([(sg * 0.7, 0.35, 0), (0, 0.12, 1.75)], 0.05, 'holz', '#e0bd8c', 7); m.rohr([(sg * 0.7, -0.35, 0), (sg * 0.7, 0.35, 0)], 0.05, 'holz', '#e0bd8c', 7)
+    m.rohr([(0, 0.12, 1.7), (0, -0.16, 1.7)], 0.05, 'metall', '#8d8f98', 8); m.flaeche([(-0.09, -0.12, 2.85), (0, -0.12, 2.55), (0.09, -0.12, 2.85)], 'glatt', '#c9333a'); m.rohr([(0, 0.12, 1.7), (0, 0.1, 2.86)], 0.035, 'holz', '#e0bd8c', 6); m.box((0, 0.05, 2.88), (0.3, 0.3, 0.06), 'metall', '#e3b04a', b=0.01); out['gluecksrad_fuss'] = m.fertig(0.6, 0.6)
+    m = Modell(); n = 32; z = lambda r, i, y: Vector((cos(i / n * 2 * PI) * r, y, sin(i / n * 2 * PI) * r))
+    for i in range(n): m.flaeche([z(0.0, i, -0.05), z(0.86, i + 1, -0.05), z(0.86, i, -0.05)][::-1], 'glatt', ('#f4ecda', '#c9333a', '#e3a92f', '#2f62b5')[(i // 4) % 4], nor=Vector((0, -1, 0)))
+    m.rohr([z(0.9, i, 0) for i in range(n + 1)], 0.06, 'metall', '#e3b04a', 7, False); m.dreh([(0, 0.0), (0.88, 0.0), (0, 0.05)], (0, 0.05, 0), 'holz', '#a87848', 24, (-PI / 2, 0, 0)); m.dreh([(0, 0.12), (0.1, 0.09), (0.15, 0)], (0, -0.05, 0), 'metall', '#e3b04a', 14, (PI / 2, 0, 0))
+    for i in range(16): m.ball(z(0.9, i * 2, -0.07), 0.035, 'leuchtet', '#ffe2a0', 1)
+    out['gluecksrad'] = m.fertig(0.3, 0.3, False)
+    # Laterne, Luftballons, Achterbahnwagen
+    m = Modell(); m.dreh([(0, 0), (0.16, 0), (0.12, 0.12), (0.055, 0.2), (0.04, 1.2), (0.05, 1.25), (0.035, 1.3), (0.03, 2.25), (0, 2.25)], (0, 0, 0), 'metall', '#3c4654', 10)
+    for sg in (-1, 1): m.rohr([(0, 0, 2.15), (sg * 0.2, 0, 2.3), (sg * 0.34, 0, 2.2)], 0.02, 'metall', '#3c4654', 5); m.ball((sg * 0.34, 0, 2.08), 0.13, 'leuchtet', '#ffd79a', 2); m.dreh([(0.13, 0), (0.06, 0.06), (0, 0.08)], (sg * 0.34, 0, 2.16), 'metall', '#3c4654', 10)
+    out['laterne'] = m.fertig(0.5, 0.5)
+    seed(95); m = Modell(); m.box((0, 0, 0.1), (0.3, 0.3, 0.2), 'holz', '#a87848', b=0.02)
+    for i in range(11):
+        a = i * 2.4; r = 0.12 + 0.055 * i ** 0.75; p = Vector((cos(a) * r * 1.5, sin(a) * r * 1.5, 1.95 - r * 0.9 + uni(-0.08, 0.1))); m.rohr([(0, 0, 0.2), p * 0.55 + Vector((0, 0, 0.12)), p], 0.005, 'glatt', '#e8e0d0', 3, False); m.dreh([(0, -0.2), (0.035, -0.19), (0.13, -0.08), (0.165, 0.05), (0.13, 0.17), (0.05, 0.225), (0, 0.23)], p + Vector((0, 0, 0.18)), 'glatt', BUNT[i % 6], 12)
+    out['ballons'] = m.fertig(0.4, 0.4)
+    m = Modell(); m.box((0, 0, 0.16), (0.56, 0.86, 0.16), 'glatt', '#c9333a', b=0.04)
+    for sg in (-1, 1): m.box((sg * 0.26, 0.08, 0.36), (0.05, 0.68, 0.3), 'glatt', '#c9333a', b=0.02); m.box((sg * 0.29, 0.05, 0.34), (0.02, 0.6, 0.05), 'metall', '#e3b04a', b=0)
+    m.box((0, 0.4, 0.42), (0.54, 0.07, 0.42), 'glatt', '#c9333a', b=0.03); m.ball((0, -0.36, 0.24), (0.27, 0.22, 0.2), 'glatt', '#e3a92f', 2); m.box((0, 0.24, 0.3), (0.44, 0.24, 0.12), 'glatt', '#2b2a33', b=0.03); m.rohr([(-0.25, -0.06, 0.5), (0.25, -0.06, 0.5)], 0.025, 'metall', '#d8dade', 6); out['wagen'] = m.fertig(0.6, 0.4, False)
+    for s, w, d in ((96, '#d9cbb4', '#a4563f'), (97, '#c9b8a8', '#6d5a56')): out[f'haus{s - 95}'] = haus(s, w, d)
+    out['rahmen_scooter'] = rahmen_scooter(); out['scooter'], out['scooter_lack'] = scooter()
+    return out
+
+
+WELTEN = dict(allgemein=allgemein, garten=garten, nordsee=nordsee, burg=burg, alpen=alpen, weltraum=weltraum, jahrmarkt=jahrmarkt)
 if __name__ == '__main__':
     ziel = os.path.abspath(sys.argv[1])
     for name in sys.argv[2:] or WELTEN: schreibe(f'{ziel}/{name}.bin', WELTEN[name]())

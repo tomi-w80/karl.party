@@ -69,6 +69,7 @@ const MOOD = {
   nordsee: { root: 62, bpm: 100, scale: [0, 2, 4, 5, 7, 9, 10], prog: [0, 6, 3, 0], lead: 'triangle' },
   burg: { root: 57, bpm: 104, scale: [0, 2, 3, 5, 7, 9, 10], prog: [0, 6, 5, 4], lead: 'sawtooth' },
   alpen: { root: 65, bpm: 126, scale: [0, 2, 4, 5, 7, 9, 11], prog: [0, 4, 4, 0], lead: 'square', waltz: true },
+  jahrmarkt: { root: 64, bpm: 138, scale: [0, 2, 4, 5, 7, 9, 11], prog: [0, 4, 0, 3], lead: 'square', waltz: true },
   weltraum: { root: 58, bpm: 96, scale: [0, 2, 3, 5, 7, 8, 10], prog: [0, 5, 2, 6], lead: 'triangle' },
 };
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);

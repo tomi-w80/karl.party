@@ -43,6 +43,7 @@ export const MINIGAMES = {
   kartoffel: { name: 'Heiße Kartoffel', kind: 'arena', dur: 70, how: 'Berühre jemanden, um die Kartoffel loszuwerden. Wenn sie platzt, bist du raus.', control: 'Ziehen zum Laufen, Knopf zum Sprinten' },
   fahndung: { name: 'Fahndung', kind: 'solo', dur: 35, how: 'Finde das gesuchte Gesicht in der Menge und tippe es an.', control: 'Tippen', score: { dir: 'desc', min: 0, max: 60, unit: 'gefunden' } },
   punktlandung: { name: 'Punktlandung', kind: 'solo', dur: 45, how: 'Stoppe die Uhr so genau wie möglich. Die Anzeige verschwindet nach zwei Sekunden.', control: 'Tippen', score: { dir: 'asc', min: 0, max: 9000, unit: 'daneben' } },
+  weristdas: { name: 'Wer ist das?', kind: 'solo', dur: 43, how: 'Eure Bilder werden langsam scharf. Tippe an, wer es ist. Je früher, desto mehr Punkte, aber du hast nur einen Versuch.', control: 'Tippen', score: { dir: 'desc', min: 0, max: 600, unit: 'Punkte' } },
   // Schrebergarten
   rasenmaehen: { name: 'Rasen mähen', kind: 'arena', dur: 35, world: 'garten', how: 'Mähe den meisten Rasen in deiner Farbe. Übermähen ist erlaubt.', control: 'Ziehen zum Fahren, Knopf für Vollgas' },
   maulwurf: { name: 'Maulwurfalarm', kind: 'solo', dur: 30, world: 'garten', how: 'Tippe auf alles, was aus dem Loch guckt. Nur Karl lässt du in Ruhe!', control: 'Tippen', score: { dir: 'desc', min: -60, max: 150, unit: 'Punkte' } },
@@ -58,6 +59,9 @@ export const MINIGAMES = {
   // Weltraum
   rakete: { name: 'Raketenflug', kind: 'solo', dur: 40, world: 'weltraum', how: 'Tippe für Schub und flieg durch die Lücken. Ein Crash kostet Zeit.', control: 'Tippen', score: { dir: 'desc', min: 0, max: 80, unit: 'Lücken' } },
   funkspruch: { name: 'Funkspruch', kind: 'solo', dur: 50, world: 'weltraum', how: 'Merk dir die Folge der Signale und tippe sie nach. Sie wird immer länger.', control: 'Tippen', score: { dir: 'desc', min: 0, max: 40, unit: 'Signale' } },
+  // Jahrmarkt
+  autoscooter: { name: 'Autoscooter', kind: 'arena', dur: 45, world: 'jahrmarkt', how: 'Ramme die anderen! Wer mit mehr Schwung trifft, bekommt den Punkt. Mit Vollgas gibt es zwei.', control: 'Ziehen zum Fahren, Knopf für Vollgas' },
+  dosenwerfen: { name: 'Dosenwerfen', kind: 'solo', dur: 40, world: 'jahrmarkt', how: 'Wirf die Dosen um. Je weiter du wischst, desto höher fliegt der Ball. Goldene zählen drei, alle auf einmal gibt fünf extra.', control: 'Nach oben wischen', score: { dir: 'desc', min: 0, max: 300, unit: 'Punkte' } },
 };
 
 export const gamesForWorld = (worldId) =>
@@ -77,6 +81,7 @@ export function formatScore(gameId, s) {
     return `${s} ${u}`;
   }
   if (gameId === 'talerregen') return s === 1 ? '1 Taler' : `${s} Taler`;
+  if (gameId === 'autoscooter') return s === 1 ? '1 Punkt' : `${s} Punkte`;
   if (gameId === 'rasenmaehen') return `${s} % gemäht`;
   return s >= 9999 ? 'überlebt' : `${s.toFixed(1).replace('.', ',')} s überlebt`;
 }

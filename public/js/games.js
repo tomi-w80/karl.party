@@ -342,4 +342,124 @@ function funkspruch(ctx) {
   return { stop: () => (over ? undefined : best), destroy: () => { for (const t of timers) clearTimeout(t); } };
 }
 
-export const GAMES = { fahndung, punktlandung, maulwurf, krabben, turmbau, slalom, rakete, funkspruch };
+// ---------- Wer ist das? ----------
+function weristdas(ctx) {
+  const { el, rand, players, img } = ctx, ROUNDS = 6, LOOK = 5600, EACH = 7000, STEPS = [4, 5, 7, 9, 12, 16, 22, 32, 46];
+  // Fremde Gesichter füllen auf, wenn wenige mitspielen.
+  const taken = new Set(players.map((p) => p.name.toLowerCase())), karl = document.createElement('canvas'); karl.width = karl.height = 256;
+  const ki = new Image(); ki.onload = () => { const g = karl.getContext('2d'); g.fillStyle = '#e9dfff'; g.fillRect(0, 0, 256, 256); g.drawImage(ki, 8, 6, 240, 250); }; ki.src = ctx.karl;
+  const extra = ['Erna', 'Hinnerk', 'Moni', 'Jupp', 'Trude', 'Waldi'].filter((n) => !taken.has(n.toLowerCase())).map((name, i) => ({ name, im: decoy(`wer${i}${rand()}`, ['#0fb5ae', '#ff7a1a', '#f0439b', '#1fa84a', '#9333ea', '#ffb800'][i]) }));
+  if (!taken.has('karl')) extra.unshift({ name: 'Karl', im: karl });
+  const mine = players.map((p) => ({ name: p.name, im: img(p.id) })), all = [...mine, ...extra.slice(0, Math.max(0, 6 - mine.length))];
+  let list = rand.shuffle(mine).slice(0, ROUNDS); list.push(...all.slice(mine.length).slice(0, 2), ...rand.shuffle(mine), ...rand.shuffle(mine)); list = list.slice(0, ROUNDS);
+  for (let k = 0; k < 30; k++) { list = rand.shuffle(list); if (list.every((f, i) => f !== list[i - 1])) break; }
+  const crops = list.map(() => { const s = rand.range(150, 215); return [rand() * (256 - s), rand() * (256 - s) * 0.6, s]; });
+
+  const pic = h('canvas', { width: 480, height: 480 }), g = pic.getContext('2d'), tiny = document.createElement('canvas'), tg = tiny.getContext('2d', { willReadFrequently: true }), info = h('div.goal', { 'aria-live': 'polite' }), bar = h('i');
+  const btns = rand.shuffle(all).map((f) => { const c = h('canvas', { width: 128, height: 128 }), b = h('button', { onclick: () => guess(f) }, c, h('span', null, f.name)); return { f, c, b }; });
+  el.append(h('div.wer', null, info, h('div.bild', null, pic, h('div.zeit', null, bar)), h(`div.wahl${all.length > 6 ? '.viele' : ''}`, null, btns.map((b) => b.b))));
+  const t0 = performance.now() - ctx.late; let r = -1, picked = null, total = ctx.had, shown = 0, open = false, raf, faces = 0;
+  const pixel = (f, n, [sx, sy, s]) => {
+    // Schrittweise verkleinern, damit jedes Kästchen den echten Mittelwert zeigt.
+    const u = f.im.width / 256; let src = f.im, x = sx * u, y = sy * u, w = s * u;
+    for (let m = 128; m > n * 1.5; m /= 2) { const c = document.createElement('canvas'); c.width = c.height = m; const q = c.getContext('2d'); q.drawImage(src, x, y, w, w, 0, 0, m, m); src = c; x = y = 0; w = m; }
+    tiny.width = tiny.height = n; tg.drawImage(src, x, y, w, w, 0, 0, n, n);
+    // Grau, sonst verrät schon die Spielerfarbe alles.
+    const d = tg.getImageData(0, 0, n, n), a = d.data; for (let i = 0; i < a.length; i += 4) a[i] = a[i + 1] = a[i + 2] = a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11; tg.putImageData(d, 0, 0);
+    g.imageSmoothingEnabled = false; g.drawImage(tiny, 0, 0, 480, 480);
+  };
+  const now = () => performance.now() - t0 - r * EACH;
+  const guess = (f) => {
+    if (!open || picked) return;
+    picked = f; const ok = f === list[r], pts = ok ? Math.round(100 - 90 * Math.min(1, now() / LOOK)) : 0; total += pts;
+    for (const b of btns) { b.b.disabled = true; b.b.classList.toggle('mein', b.f === f); }
+    info.textContent = 'Festgelegt!'; ctx.sfx('tap'); ctx.pts = pts;
+  };
+  const loop = () => {
+    raf = requestAnimationFrame(loop); const t = performance.now() - t0, k = Math.floor(t / EACH);
+    if (k >= ROUNDS) { cancelAnimationFrame(raf); ctx.done(total); return; }
+    // Fotos können nachgeladen werden, deshalb die Knöpfe ab und zu neu malen.
+    if (t > faces) { faces = t + 1000; for (const b of btns) b.c.getContext('2d').drawImage(b.f.im, 0, 0, 128, 128); }
+    if (k !== r) { r = k; picked = null; shown = 0; open = true; ctx.pts = 0; info.textContent = `Bild ${r + 1} von ${ROUNDS}`; for (const b of btns) { b.b.disabled = false; b.b.className = ''; } }
+    const q = now(), n = STEPS[Math.min(STEPS.length - 1, Math.floor((q / LOOK) * STEPS.length))]; bar.style.transform = `scaleX(${Math.max(0, 1 - q / LOOK)})`;
+    if (q < LOOK) { if (n !== shown) { shown = n; pixel(list[r], n, crops[r]); } return; }
+    if (!open) return;
+    open = false; g.imageSmoothingEnabled = true; g.drawImage(list[r].im, 0, 0, 480, 480); const ok = picked === list[r];
+    for (const b of btns) { b.b.disabled = true; b.b.classList.toggle('ja', b.f === list[r]); b.b.classList.toggle('nein', b.f === picked && !ok); }
+    info.textContent = `${list[r].name}! ${ok ? `+${ctx.pts} Punkte` : picked ? 'Leider falsch' : 'Nicht getippt'}`; ctx.sfx(ok ? 'good' : 'bad'); ctx.score(total, (r + 1) / ROUNDS);
+  };
+  loop();
+  return { stop: () => total, destroy: () => cancelAnimationFrame(raf) };
+}
+
+// ---------- Dosenwerfen ----------
+function dosenwerfen(ctx) {
+  const { el } = ctx, W = 360, H = 520, SHELF = 292, BX = W / 2, BY = 462, CW = 42, CH = 50, col = ['#ef3340', '#2b6bf3', '#1fa84a', '#9333ea'];
+  const area = h('div.fill'); el.append(area);
+  let level = 0, cans = [], size = 3, t = 0, score = 0, ball = null, wait = 0, next = 0, fresh = true, from = null, drag = null, aim = null, pops = [], thrown = false;
+  const stack = () => {
+    size = [3, 3, 4, 4, 5][Math.min(level, 4)]; cans = []; fresh = true;
+    for (let j = 0; j < size; j++) for (let i = 0; i < size - j; i++) cans.push({ j, i, up: true, gold: level > 0 && j === size - 1, c: col[(i + j * 2 + level) % 4], x: 0, y: 0, vx: 0, vy: 0, r: 0, vr: 0 });
+    level++;
+  };
+  const place = (c) => [W / 2 + (c.i - (size - 1 - c.j) / 2) * CW + sway(), SHELF - CH / 2 - c.j * CH];
+  const sway = () => (level > 2 ? Math.sin(t * (0.7 + Math.min(level, 8) * 0.12)) * Math.min(70, 25 + level * 6) : 0);
+  stack();
+  const pop = (s, x, y, big) => pops.push({ s, x, y, t: 0.9, big });
+  const throwTo = (x, y) => { if (ball || wait > 0) return; thrown = true; ball = { x: Math.max(-40, Math.min(W + 40, x)), y: Math.max(40, y), t: 0 }; ctx.sfx('whoosh'); };
+  const land = () => {
+    const { x, y } = ball, mid = W / 2 + sway(), up = cans.filter((c) => c.up); ball = null; wait = 0.28;
+    let hit = up.filter((c) => { const [cx, cy] = place(c); return Math.abs(cx - x) < CW / 2 + 9 && Math.abs(cy - y) < CH / 2 + 9; });
+    if (!hit.length) { ctx.sfx('bump'); return; }
+    // Volltreffer unten in die Mitte räumt alles ab.
+    if (Math.abs(x - mid) < 11 && hit.some((c) => c.j === 0)) hit = up;
+    const fall = new Set(hit); let more = true;
+    while (more) { more = false; for (const c of up) if (!fall.has(c) && c.j > 0 && cans.some((o) => o.j === c.j - 1 && (o.i === c.i || o.i === c.i + 1) && (!o.up || fall.has(o)))) { fall.add(c); more = true; } }
+    let pts = 0;
+    for (const c of fall) { [c.x, c.y] = place(c); c.up = false; pts += c.gold ? 3 : 1; const k = c.x - x; c.vx = k * 5 + (Math.random() - 0.5) * 120; c.vy = -140 - Math.random() * 190; c.vr = (Math.random() - 0.5) * 14; }
+    const clear = cans.every((c) => !c.up), all = clear && fresh; if (all) { pts += 5; pop('Alle!', W / 2, 120, true); }
+    fresh = false; score += pts; pop(`+${pts}`, x, y - 30); ctx.sfx('bump'); ctx.sfx(all ? 'item' : 'good'); ctx.score(score, Math.min(1, score / 60)); if (clear) next = 0.75;
+  };
+  const can = (g, x, y, r, c) => {
+    g.save(); g.translate(x, y); g.rotate(r); const w = CW - 4, hh = CH - 2, gr = g.createLinearGradient(-w / 2, 0, w / 2, 0), base = c.gold ? '#ffc21a' : c.c;
+    gr.addColorStop(0, shade(base, -0.35)); gr.addColorStop(0.3, shade(base, 0.35)); gr.addColorStop(0.55, base); gr.addColorStop(1, shade(base, -0.45)); g.fillStyle = gr; rr(g, -w / 2, -hh / 2, w, hh, 5);
+    g.fillStyle = 'rgba(255,255,255,.88)'; g.fillRect(-w / 2, -7, w, 15); g.fillStyle = 'rgba(30,17,71,.18)'; g.fillRect(w / 6, -7, w / 3, 15);
+    g.fillStyle = '#e4e8f0'; g.beginPath(); g.ellipse(0, -hh / 2 + 2, w / 2, 4.5, 0, 0, 7); g.fill(); g.fillStyle = '#a7afc0'; g.beginPath(); g.ellipse(0, -hh / 2 + 2, w / 2 - 4, 2.8, 0, 0, 7); g.fill(); g.restore();
+  };
+  const drawBall = (g, x, y, r, a) => { g.save(); g.translate(x, y); g.rotate(a); const gr = g.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#d9cfe0'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.strokeStyle = '#ef3340'; g.lineWidth = r * 0.14; for (const s of [-1, 1]) { g.beginPath(); g.arc(s * r * 1.25, 0, r * 0.95, s > 0 ? 2.35 : -0.8, s > 0 ? 3.93 : 0.8); g.stroke(); } g.restore(); };
+  const b = board(area, W, H, (g, dt, v) => {
+    t += dt; wait -= dt; const vw = v.x1 - v.x0;
+    // Rückwand, Markise, Brett, Tresen
+    for (let x = Math.floor(v.x0 / 30) * 30; x < v.x1; x += 30) { g.fillStyle = (x / 30) & 1 ? '#6b3a5c' : '#74415f'; g.fillRect(x, v.y0, 30, v.y1 - v.y0); }
+    const lg = g.createRadialGradient(W / 2, 150, 30, W / 2, 170, 330); lg.addColorStop(0, 'rgba(255,205,130,.5)'); lg.addColorStop(1, 'rgba(20,8,40,.45)'); g.fillStyle = lg; g.fillRect(v.x0, v.y0, vw, v.y1 - v.y0);
+    const my = Math.max(v.y0, -60) + 34; for (let i = Math.floor(v.x0 / 36); i * 36 < v.x1; i++) { g.fillStyle = i & 1 ? '#ef3340' : '#fff4e2'; g.fillRect(i * 36, v.y0, 36.5, my - v.y0); g.beginPath(); g.arc(i * 36 + 18, my, 18, 0, 3.15); g.fill(); }
+    for (let i = Math.floor(v.x0 / 36); i * 36 < v.x1; i++) { g.fillStyle = Math.sin(t * 4 + i * 1.7) > -0.3 ? '#ffe9a8' : '#c99a4a'; g.beginPath(); g.arc(i * 36, my + 22, 4.5, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(20,8,40,.35)'; g.fillRect(v.x0, SHELF + 18, vw, 22); g.fillStyle = '#d9a566'; g.fillRect(v.x0, SHELF, vw, 9); g.fillStyle = '#a87848'; g.fillRect(v.x0, SHELF + 9, vw, 13);
+    if (next > 0) { next -= dt; if (next <= 0) stack(); }
+    for (const c of cans) if (c.up) { const [x, y] = place(c); can(g, x, y, 0, c); }
+    for (const c of cans) if (!c.up && c.y < v.y1 + 60) { c.vy += 900 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.r += c.vr * dt; can(g, c.x, c.y, c.r, c); }
+    g.fillStyle = '#2f62b5'; g.fillRect(v.x0, 420, vw, v.y1 - 420); g.fillStyle = '#ffc98a'; g.fillRect(v.x0, 412, vw, 12); g.fillStyle = 'rgba(255,255,255,.14)'; for (let x = Math.floor(v.x0 / 60) * 60; x < v.x1; x += 60) g.fillRect(x, 424, 30, v.y1 - 424);
+    if (ball) {
+      ball.t += dt / 0.4; const f = Math.min(1, ball.t); drawBall(g, BX + (ball.x - BX) * f, BY + (ball.y - BY) * f - Math.sin(f * Math.PI) * 46, 27 - 12 * f, f * 7); if (f >= 1) land();
+    } else if (wait <= 0) {
+      const dx = drag ? Math.max(-30, Math.min(30, (drag.x - from.x) * 0.25)) : 0, dy = drag ? Math.max(-34, Math.min(18, (drag.y - from.y) * 0.25)) : 0; drawBall(g, BX + dx, BY + dy, 27, dx * 0.02);
+      if (aim) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(aim.x, aim.y, 13, 0, 7); g.moveTo(aim.x - 20, aim.y); g.lineTo(aim.x + 20, aim.y); g.moveTo(aim.x, aim.y - 20); g.lineTo(aim.x, aim.y + 20); g.stroke(); }
+      if (!thrown) { const k = (t * 0.9) % 1; g.globalAlpha = 1 - k; g.strokeStyle = '#ffc21a'; g.lineWidth = 7; g.lineCap = g.lineJoin = 'round'; g.beginPath(); const y = BY - 40 - k * 60; g.moveTo(BX - 14, y + 14); g.lineTo(BX, y); g.lineTo(BX + 14, y + 14); g.stroke(); g.globalAlpha = 1; }
+    }
+    for (const p of pops) { p.t -= dt; g.globalAlpha = Math.max(0, Math.min(1, p.t * 2)); text(g, p.s, p.x, p.y - (0.9 - p.t) * 45, p.big ? 46 : 32, '#ffc21a', INK); g.globalAlpha = 1; } pops = pops.filter((p) => p.t > 0);
+    text(g, String(score), W / 2, my + 58, 40, '#fff', INK);
+  });
+  area.onpointerdown = (e) => { from = drag = b.at(e); aim = null; area.setPointerCapture?.(e.pointerId); };
+  area.onpointermove = (e) => { if (from) drag = b.at(e); };
+  area.onpointerup = (e) => { if (!from) return; const p = b.at(e), dx = p.x - from.x, dy = p.y - from.y; from = drag = null; if (dy < -22) throwTo(BX + dx * 1.45, BY + dy * 1.45); };
+  area.onpointercancel = () => { from = drag = null; };
+  // Mit der Tastatur: zielen mit den Pfeilen, werfen mit der Leertaste.
+  const key = (e) => {
+    const m = { ArrowLeft: [-14, 0], ArrowRight: [14, 0], ArrowUp: [0, -14], ArrowDown: [0, 14] }[e.key];
+    if (m) { e.preventDefault(); aim ??= { x: W / 2, y: 260 }; aim.x = Math.max(20, Math.min(W - 20, aim.x + m[0])); aim.y = Math.max(60, Math.min(290, aim.y + m[1])); }
+    if (e.key === ' ' && !e.repeat) { e.preventDefault(); aim ??= { x: W / 2, y: 260 }; throwTo(aim.x, aim.y); }
+  }; addEventListener('keydown', key);
+  return { stop: () => score, destroy: () => { b.destroy(); removeEventListener('keydown', key); } };
+}
+
+export const GAMES = { weristdas, dosenwerfen, fahndung, punktlandung, maulwurf, krabben, turmbau, slalom, rakete, funkspruch };

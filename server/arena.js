@@ -91,6 +91,7 @@ export class Arena {
       const nx = dx / d, nz = dz / d, over = (2 * R - d) / 2;
       p.x -= nx * over; p.z -= nz * over; q.x += nx * over; q.z += nz * over;
       const rel = (p.vx - q.vx) * nx + (p.vz - q.vz) * nz;
+      if (rel > 0) this.ram?.(p, q, p.vx * nx + p.vz * nz, -(q.vx * nx + q.vz * nz));
       if (rel > 0) {
         const pd = p.dash > 0 ? 1 : 0, qd = q.dash > 0 ? 1 : 0;
         const imp = rel * 0.9 + bump * 0.5;
@@ -262,6 +263,29 @@ export class Arena {
     if (this.alive.length <= 1) this.done = true;
   }
 
+  // ---------- Autoscooter ----------
+  init_autoscooter() {
+    this.phys = { acc: 15, fric: 1.7, max: 5, dash: 8.5, bump: 4.5, cool: 2.4 };
+    for (const p of this.ps) p.safe = 1;
+    this.ram = this.ramCar;
+  }
+  /** a und b: wie schnell p und q aufeinander zufahren. Der Punkt geht an den, der mehr Schwung hat. */
+  ramCar(p, q, a, b) {
+    const [w, l, v, o] = a >= b ? [p, q, a, b] : [q, p, b, a];
+    if (v < 2 || v - o < 0.4 || l.safe > 0 || w.stun > 0) return;
+    const n = w.dash > 0 ? 2 : 1;
+    w.score += n; l.safe = 1.1; l.stun = 0.45;
+    this.events.push({ e: 'ram', p: w.id, q: l.id, v: n });
+  }
+  step_autoscooter(dt) {
+    for (const p of this.ps) {
+      p.safe = Math.max(0, p.safe - dt);
+      // Von der Bande abprallen
+      if (Math.abs(p.x) >= HW - R - 0.001 && p.vx * p.x > 0) p.vx *= -0.6;
+      if (Math.abs(p.z) >= HH - R - 0.001 && p.vz * p.z > 0) p.vz *= -0.6;
+    }
+  }
+
   // ---------- Computergegner ----------
   think(p, dt) {
     const ai = p.ai;
@@ -324,6 +348,13 @@ export class Arena {
         }
         if (danger.some((s) => s.t < 0.35) && this.rand() < 0.3) p.act = true;
       } else { w = 0.3; go(this.rand.range(-3, 3), this.rand.range(-4, 4)); }
+    } else if (this.mode === 'autoscooter') {
+      const o = near(others.filter((q) => !(q.safe > 0.5)));
+      if (o.q) {
+        go(o.q.x + o.q.vx * 0.3, o.q.z + o.q.vz * 0.3); w = 0.55 + ai.skill * 0.4;
+        const l = Math.hypot(p.vx, p.vz) || 1;
+        if (o.d < 3.2 && (p.vx * tx + p.vz * tz) / l > 0.9 && this.rand() < 0.35 * ai.skill) p.act = true;
+      } else { w = 0.7; go(-p.x, -p.z); }
     } else if (this.mode === 'schubsen') {
       const d = Math.hypot(p.x, p.z), o = near(others);
       const ex = p.x + p.vx * 0.35, ez = p.z + p.vz * 0.35;
@@ -359,7 +390,7 @@ export class Arena {
     const out = {};
     for (const p of this.ps) {
       if (this.mode === 'talerregen') out[p.id] = p.score;
-      else if (this.mode === 'rasenmaehen') out[p.id] = p.score;
+      else if (this.mode === 'rasenmaehen' || this.mode === 'autoscooter') out[p.id] = p.score;
       else out[p.id] = p.alive ? 9999 : r2(p.out);
     }
     return out;

@@ -3,8 +3,8 @@
 Ein Party-Brettspiel für den Browser. Jeder spielt auf dem eigenen Handy, ohne App und ohne Konto. Ihr würfelt euch über ein 3D-Spielbrett, kauft bei Karl Kronen und tretet nach jeder Runde in einem Minispiel an.
 
 - 2 bis 8 Mitspieler, freie Plätze übernimmt auf Wunsch der Computer
-- 5 Welten mit eigenem Spielbrett und eigenen Ereignissen
-- 14 Minispiele: 4 gibt es überall, 2 nur in der jeweiligen Welt
+- 6 Welten mit eigenem Spielbrett und eigenen Ereignissen
+- 17 Minispiele: 5 gibt es überall, 2 nur in der jeweiligen Welt
 - Spielfiguren mit euren Fotos: Selfie, Bild aus der Galerie oder gezeichnetes Gesicht
 - Zuschauer-Ansicht für den Fernseher
 
@@ -104,8 +104,9 @@ Der Datenschutztext beschreibt, was dieses Programm tut. Änderst du das Program
 | Burg Karlstein | Katapult, und die Zugbrücke kostet Zoll | Kanonenhagel, Turmbau |
 | Karlspitze | Eine Lawine spült alle ins Tal, die weit oben stehen | Schollenschubsen, Riesenslalom |
 | Karl-Orbit | Das Wurmloch tauscht dich mit jemand anderem | Raketenflug, Funkspruch |
+| Karls Jahrmarkt | Die Achterbahn fährt dich ein Stück weiter, am Glücksrad gewinnst oder verlierst du Taler | Autoscooter, Dosenwerfen |
 
-Überall dabei: Talerregen, Heiße Kartoffel, Fahndung und Punktlandung.
+Überall dabei: Talerregen, Heiße Kartoffel, Fahndung, Punktlandung und „Wer ist das?“ mit euren eigenen Fotos.
 
 ## Datenschutz
 

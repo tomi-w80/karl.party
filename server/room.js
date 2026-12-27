@@ -555,6 +555,7 @@ export class Room {
 
   async event(p) {
     const b = this.board, w = b.world;
+    if (b.nodes[p.pos].ride) return b.nodes[p.pos].ride === 'bahn' ? this.coaster(p) : this.luckyWheel(p);
     this.say(`${w.eventName}! ${w.eventHint}`);
     await this.sleep(2300);
     if (w.id === 'garten') {
@@ -581,6 +582,32 @@ export class Room {
       if (others.length) await this.swap(p, pick(others));
       else { this.say('Alle stehen hier. Das Wurmloch zuckt mit den Schultern.'); await this.sleep(1700); }
     }
+  }
+
+  /** Achterbahn: vier bis acht Felder weiter. Wäre man an Karl vorbei, hält sie kurz vor ihm. */
+  async coaster(p) {
+    this.say('Einsteigen, bitte! Die Achterbahn fährt dich ein Stück weiter.');
+    await this.sleep(2300);
+    const crown = distance(this.board, p.pos, this.crown);
+    let n = 4 + randomInt(5), to = p.pos;
+    if (crown > 1 && crown <= n) n = crown - 1;
+    while (n-- > 0) to = this.board.nodes[to].next[0];
+    if (to === this.crown) to = this.board.nodes[to].next[0];
+    p.pos = to;
+    this.ev('tele', { pid: p.id, to, style: 'coaster' });
+    this.sync();
+    await this.sleep(2600);
+  }
+
+  async luckyWheel(p) {
+    const values = [5, -3, 10, -5, 3, -4, 15, -8], index = randomInt(values.length);
+    this.say('Das Glücksrad! Hier gewinnst oder verlierst du Taler.');
+    await this.sleep(1500);
+    this.ev('rad', { pid: p.id, values, index });
+    await this.sleep(4600);
+    this.coins(p, values[index]);
+    this.sync();
+    await this.sleep(1600);
   }
 
   // ---------- Minispiele ----------
@@ -703,6 +730,8 @@ export class Room {
     else if (id === 'fahndung') score = 5 + u * 14;
     else if (id === 'maulwurf') score = 10 + u * 26;
     else if (id === 'turmbau') { score = 4 + u * 16; end = 9000 + score * 1200; }
+    else if (id === 'weristdas') score = 130 + u * 340;
+    else if (id === 'dosenwerfen') score = 14 + u * 34;
     else if (id === 'rakete') score = 4 + u * 14;
     else { score = 3 + u * 7; end = 8000 + score * 3500; }
     score = Math.round(score); end = Math.min(end, g.dur * 1000 - 300);

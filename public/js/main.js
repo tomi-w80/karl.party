@@ -302,7 +302,8 @@ function onEvent(m) {
     case 'item': if (!m.quiet) flyIcon(m.pid, itemIcon[m.item]); return sfx('item');
     case 'use': flyIcon(m.pid, itemIcon[m.item]); return sfx('whoosh');
     case 'sad': return sfx('bad');
-    case 'tele': v?.tele(m.pid, m.to, m.style); if (['tunnel', 'warp', 'catapult'].includes(m.style)) v?.follow(m.pid); return sfx(m.style === 'wave' || m.style === 'slide' ? 'wave' : m.style === 'catapult' ? 'boom' : 'whoosh');
+    case 'tele': v?.tele(m.pid, m.to, m.style); if (['tunnel', 'warp', 'catapult', 'coaster'].includes(m.style)) v?.follow(m.pid); return sfx(m.style === 'wave' || m.style === 'slide' ? 'wave' : m.style === 'catapult' ? 'boom' : 'whoosh');
+    case 'rad': return luckyWheel(m, p);
     case 'tide': v?.overview(true); later(2400, () => v?.overview(false)); return sfx('wave');
     case 'quake': v?.overview(true); later(2600, () => v?.overview(false)); return sfx('wave');
     case 'crown': { const w = v?.pawns.get(m.pid); if (w) { const q = w.root.position; for (let i = 0; i < 4; i++) later(i * 260, () => v.burst.fire(q.x, q.y + 2, q.z, { n: 40 })); } sfx('crown'); return showCard(h('div.bigcard', null, h('i.spin', { html: icon.krone }), face(p, '.huge'), h('h2', null, m.pid === me ? 'Deine Krone!' : `${p.name} hat eine Krone!`)), 2700); }
@@ -362,6 +363,17 @@ function karlWheel(m, p) {
   later(300, go);
 }
 
+/** Glücksrad: dreht sich so, dass das gezogene Feld unter dem Zeiger landet. */
+function luckyWheel(m, p) {
+  const n = m.values.length, step = 360 / n, cols = ['#ef3340', '#ffc21a', '#2b6bf3', '#1fa84a'], at = (a, r) => `${(100 + Math.sin((a * Math.PI) / 180) * r).toFixed(1)} ${(100 - Math.cos((a * Math.PI) / 180) * r).toFixed(1)}`;
+  const seg = m.values.map((v, i) => `<path d="M100 100 L${at((i - 0.5) * step, 92)} A92 92 0 0 1 ${at((i + 0.5) * step, 92)}Z" fill="${cols[i % 4]}"/><text transform="rotate(${i * step} 100 100)" x="100" y="38" text-anchor="middle" fill="${i % 4 === 1 ? '#1e1147' : '#fff'}" font-size="25" font-weight="800">${v > 0 ? '+' : '−'}${Math.abs(v)}</text>`).join('');
+  const wheel = h('div.turn', { html: `<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="99" fill="#1e1147"/>${seg}<circle cx="100" cy="100" r="15" fill="#fff"/></svg>` }), out = h('p', { 'aria-live': 'polite' }, ' ');
+  const card = showCard(h('div.bigcard.radcard', null, h('h2', null, p.id === me ? 'Du drehst das Glücksrad' : `${p.name} dreht das Glücksrad`), h('div.rad', null, wheel, h('i')), out), 5200);
+  later(60, () => { wheel.style.transform = `rotate(${1440 - m.index * step}deg)`; });
+  for (let i = 0, t = 0; i < 26; i++) { t += 45 + (i / 26) ** 3 * 330; if (t < 3200) later(t, () => card.isConnected && sfx('tick')); }
+  later(3400, () => { const v = m.values[m.index]; out.textContent = `${Math.abs(v)} Taler ${v > 0 ? 'gewonnen!' : 'verloren!'}`; sfx(v > 0 ? 'win' : 'bad'); });
+}
+
 // ---------- Minispiele ----------
 function mgIntro() {
   const g = MINIGAMES[S.mg.id], w = worldById(S.world);
@@ -400,10 +412,12 @@ function endGame() {
 function startArena(cur, id) {
   const inPlay = !!me && S.players.some((p) => p.id === me && !p.bot);
   const view = new Arena3D(id, S.players, S.code, me, S.world, (e, w) => {
-    const snd = { coin: 'coin', boom: 'boom', bump: 'bump', dash: 'whoosh', pass: 'tick', hit: 'bad', wave: 'wave' }[e.e];
-    if (snd && (!['coin', 'bump', 'dash'].includes(e.e) || e.p === me || e.q === me)) sfx(snd);
+    const snd = { coin: 'coin', boom: 'boom', bump: 'bump', dash: 'whoosh', pass: 'tick', hit: 'bad', wave: 'wave', ram: e.p === me ? 'coin' : 'bump' }[e.e];
+    if (snd && (!['coin', 'bump', 'dash', 'ram'].includes(e.e) || e.p === me || e.q === me)) sfx(snd);
     if (e.e === 'coin' && e.p === me) flyText(me, `+${e.v}`, 'plus');
     if (e.e === 'hit' && e.p === me) { flyText(me, '−3', 'minus'); navigator.vibrate?.(120); }
+    if (e.e === 'ram' && e.p === me) flyText(me, `+${e.v}`, 'plus');
+    if (e.e === 'ram' && e.q === me) navigator.vibrate?.(90);
     if (e.e === 'pass' && e.p === me) navigator.vibrate?.(80);
     if (e.e === 'out') { if (e.p === me) { navigator.vibrate?.(200); banner('Du bist raus!'); sfx('lose'); } else if (w) say(`${P(e.p)?.name} ist raus.`); }
   });
@@ -413,14 +427,14 @@ function startArena(cur, id) {
     onData(m);
     for (const w of view.pawns) {
       const el = hud.querySelector(`[data-score="${w.id}"]`); if (!el) continue;
-      const t = id === 'talerregen' ? String(w.score) : id === 'rasenmaehen' ? `${w.score} %` : w.alive ? P(w.id)?.name ?? '' : 'raus';
+      const t = ['talerregen', 'autoscooter'].includes(id) ? String(w.score) : id === 'rasenmaehen' ? `${w.score} %` : w.alive ? P(w.id)?.name ?? '' : 'raus';
       if (el.textContent !== t) { el.textContent = t; el.closest('.chip').classList.toggle('off', !w.alive); }
     }
     const mine = view.pawns.find((w) => w.id === me), d = $('#dash');
     if (d && mine) { d.classList.toggle('wait', mine.cool > 0); d.disabled = !mine.alive; }
   };
   const dash = /Knopf/.test(MINIGAMES[id].control);
-  region(screen, ['arena', cur.key], () => [inPlay && h('div.stickzone', { id: 'zone' }, h('div.stick', { id: 'stick' }, h('i'))), inPlay && dash && h('button.dash', { id: 'dash' }, { rasenmaehen: 'Vollgas', kartoffel: 'Sprint', kanonen: 'Sprint' }[id] ?? 'Rempeln'), !inPlay && h('p.watching', null, 'Du schaust zu')]);
+  region(screen, ['arena', cur.key], () => [inPlay && h('div.stickzone', { id: 'zone' }, h('div.stick', { id: 'stick' }, h('i'))), inPlay && dash && h('button.dash', { id: 'dash' }, { rasenmaehen: 'Vollgas', autoscooter: 'Vollgas', kartoffel: 'Sprint', kanonen: 'Sprint' }[id] ?? 'Rempeln'), !inPlay && h('p.watching', null, 'Du schaust zu')]);
   net.send({ t: 'full' });
   if (inPlay) cur.off = controls(cur);
 }
@@ -481,7 +495,7 @@ function startSolo(cur, id, g, startAt, endAt) {
   const begin = () => {
     if (game !== cur) return;
     cur.solo = GAMES[id]({
-      el: area, rand: rng(S.mg.seed), players: S.players, me, karl: `data:image/svg+xml,${encodeURIComponent(karlSvg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="208"'))}`,
+      el: area, late: Math.max(0, Date.now() - startAt), had: S.mg.live?.[me]?.s || 0, rand: rng(S.mg.seed), players: S.players, me, karl: `data:image/svg+xml,${encodeURIComponent(karlSvg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="208"'))}`,
       img: (pid) => avatar(P(pid) || S.players[0], S.code).canvas, color: (pid) => colorHex(P(pid)?.color), sfx, note, score: (s, p) => { if (!ended) send(s, p, false); }, done: finish,
     });
     cur.timers.push(setTimeout(() => { if (ended) return; const s = cur.solo?.stop(); if (s !== undefined) finish(s); }, Math.max(0, endAt - Date.now())));

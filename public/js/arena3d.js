@@ -11,6 +11,7 @@ const HW = 5, HH = 7.6, GW = 20, GH = 30;
 // Boden und Rahmen je Spiel: Farbe, Lage im Materialstapel, Maßstab
 const LOOK = {
   talerregen: ['#efe6d6', LAYER.stone, 0.4, 'stein'], kartoffel: ['#ffffff', LAYER.planks, 0.42, 'holz'], kanonen: ['#d9cdd8', LAYER.stone, 0.4, 'stein'], rasenmaehen: ['#ffffff', LAYER.grass, 0.5, 'holz'],
+  autoscooter: ['#9aa3b5', LAYER.metal, 0.5, null],
 };
 
 export class Arena3D {
@@ -21,7 +22,7 @@ export class Arena3D {
     this.camera = new THREE.PerspectiveCamera(36, 1, 2, 330);
     lights(s, w.ground || !['schubsen', 'sandbank'].includes(mode) ? w : worldById('nordsee'), 11); this.ready = ready(worldId);
     this.pawns = players.map((p) => {
-      const pw = new Pawn(p, code, { mower: mode === 'rasenmaehen' });
+      const pw = new Pawn(p, code, { mower: mode === 'rasenmaehen', scooter: mode === 'autoscooter' });
       pw.x = pw.z = pw.vx = pw.vz = 0; pw.alive = true; pw.hop = 0;
       pw.ring.visible = p.id === me; pw.ring.material.color.set('#fff');
       s.add(pw.root); return pw;
@@ -52,7 +53,8 @@ export class Arena3D {
     } else if (mode === 'sandbank') return this.shallows(w);
     const [color, layer, scale, frame] = LOOK[mode];
     if (mode !== 'rasenmaehen') { const f = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2 + 0.4, HH * 2 + 0.4).rotateX(-Math.PI / 2), floorMat({ color }, layer, scale)); f.receiveShadow = true; f.position.y = 0.01; s.add(f); }
-    s.add(prop(`allgemein/rahmen_${frame}`));
+    s.add(prop(frame ? `allgemein/rahmen_${frame}` : 'jahrmarkt/rahmen_scooter'));
+    if (mode === 'autoscooter') for (const [x, z, c] of [[-3.5, -5, '#ff6fa0'], [3.5, 5, '#6fb4ff']]) { const l = new THREE.PointLight(c, 30, 12); l.position.set(x, 3.4, z); s.add(l); }
     if (w.ground) { const m = surroundings(w); m.position.y = -1.1; s.add(m); } else s.add(nebula());
     if (mode === 'kartoffel') {
       this.potato = prop('allgemein/kartoffel');
@@ -108,6 +110,7 @@ export class Arena3D {
     if (e.e === 'coin' && w) this.burst.fire(w.x, 1, w.z, { n: e.v > 1 ? 12 : 5, colors: ['#ffc21a', '#fff1a8'], v: 2.5, up: 5, size: 0.12, life: 0.6 });
     if (e.e === 'dash' && w) this.burst.fire(w.x, 0.2, w.z, { n: 7, colors: ['#fff'], v: 2, up: 2, size: 0.18, life: 0.45 });
     if (e.e === 'bump' && w) this.burst.fire(w.x, 0.9, w.z, { n: 6, colors: ['#ffc21a', '#fff'], v: 3, up: 3, size: 0.13, life: 0.5 });
+    if (e.e === 'ram' && w) { const q = this.pawns.find((o) => o.id === e.q) || w, x = (w.x + q.x) / 2, z = (w.z + q.z) / 2; this.burst.fire(x, 0.7, z, { n: 8 + e.v * 7, colors: ['#ffc21a', '#fff', '#ff7a1a'], v: 4, up: 4, size: 0.15, life: 0.55 }); this.burst.wave(x, 0.08, z, 1 + e.v * 0.4, '#ffe3a1'); if (e.v > 1) this.shake = Math.max(this.shake, 0.12); }
     if (e.e === 'pass' && w) this.burst.wave(w.x, 0.08, w.z, 1.6, '#ff7a1a');
     if (e.e === 'out' && w) { w.how = e.how; w.out = 0; }
     this.cb(e, w);
@@ -170,7 +173,7 @@ export class Arena3D {
         w.x += (gx - w.x) * k; w.z += (gz - w.z) * k;
         const sp = Math.hypot(w.vx, w.vz);
         w.hop += dt * sp * 3.2;
-        const car = this.mode === 'rasenmaehen';
+        const car = !!w.cart;
         const y = this.wave ? this.standing(w) : calm || car ? 0 : Math.abs(Math.sin(w.hop)) * Math.min(0.28, sp * 0.07);
         r.position.set(w.x, y, w.z);
         if (car && sp > 0.3) { const a = Math.atan2(w.vx, w.vz); let d = a - w.cart.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); w.cart.rotation.y += d * Math.min(1, dt * 12); }

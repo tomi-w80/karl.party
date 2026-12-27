@@ -131,7 +131,7 @@ export function dissolve(m, amount) {
 }
 
 // ---------- Gelände ----------
-const L = { grass: 1, sand: 2, rock: 3, snow: 4, path: 5, stone: 6, crop: 12, planks: 13, water: 14 };
+const L = { grass: 1, sand: 2, rock: 3, snow: 4, path: 5, stone: 6, crop: 12, planks: 13, water: 14, metal: 16 };
 const CLOUD = (k) => `diffuseColor.rgb *= 1.0 - ${k} * ss( 0.5, 0.75, texture2D( uNoise, vW.xz * 0.014 + uTime * vec2( 0.005, 0.0025 ) ).g );`;
 /** Mischt Rasen, Sand, Weg, Fels und Schnee nach Neigung, Höhe und Abstand zum Weg. */
 export function terrainMat(w) {

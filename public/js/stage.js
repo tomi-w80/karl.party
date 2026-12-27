@@ -141,7 +141,7 @@ export function sky(top, bottom) {
 /** Sonne und Himmelslicht einer Welt. */
 export function lights(scene, w, span = 16) {
   const space = !w.ground, [color, power] = w.sun;
-  scene.add(new THREE.HemisphereLight(space ? '#8f86d8' : new THREE.Color(w.sky[0]).lerp(new THREE.Color('#ffffff'), 0.45), space ? '#3a2f6a' : w.sea.kind === 'clouds' ? '#c4d2e4' : '#8c8468', space ? 1.5 : 1.9));
+  scene.add(new THREE.HemisphereLight(space ? '#8f86d8' : new THREE.Color(w.sky[0]).lerp(new THREE.Color('#ffffff'), 0.45), space ? '#3a2f6a' : w.sea.kind === 'clouds' ? '#c4d2e4' : '#8c8468', space ? 1.5 : 1.9 * (w.dusk ?? 1)));
   const sun = new THREE.DirectionalLight(color, power);
   sun.position.copy(SUN).multiplyScalar(30);
   sun.castShadow = true;
@@ -170,7 +170,7 @@ const ringGeo = new THREE.RingGeometry(0.62, 0.8, 32).rotateX(-Math.PI / 2);
 for (const g of [rimGeo, faceGeo, bodyGeo, ringGeo]) g.shared = true;
 
 export class Pawn {
-  constructor(p, code, { mower = false } = {}) {
+  constructor(p, code, { mower = false, scooter = false } = {}) {
     this.id = p.id;
     this.root = new THREE.Group();
     this.body = new THREE.Group();
@@ -186,8 +186,12 @@ export class Pawn {
       this.root.add(this.cart);
       base.scale.setScalar(0.75); base.position.y = 0.4;
     }
+    if (scooter) {
+      this.cart = new THREE.Group(); this.cart.add(prop('jahrmarkt/scooter'), prop('jahrmarkt/scooter_lack', { material: lacquer({ color: colorHex(p.color), roughness: 0.25 }) }));
+      this.root.add(this.cart); this.cart.scale.setScalar(1.18); base.scale.setScalar(0.5); base.position.y = 0.4; this.small = 0.78;
+    }
     this.head = new THREE.Group();
-    this.head.position.y = mower ? 1.5 : 1.36;
+    this.head.position.y = mower ? 1.5 : scooter ? 1.24 : 1.36; this.head.scale.setScalar(this.small || 1);
     const rim = new THREE.Mesh(rimGeo, dissolve(new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#555555', roughness: 0.35 }), this.gone));
     rim.castShadow = true;
     this.tex = new THREE.CanvasTexture(avatar(p, code).canvas);

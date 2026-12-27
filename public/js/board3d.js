@@ -176,7 +176,7 @@ export class Board3D {
   /** Gleicht die Figuren mit dem Spielstand ab. */
   sync(players, { crown = null, flood = false } = {}) {
     const ids = new Set(players.map((p) => p.id));
-    for (const [id, pw] of this.pawns) if (!ids.has(id)) { this.scene.remove(pw.root); pw.dispose(); this.pawns.delete(id); }
+    for (const [id, pw] of this.pawns) if (!ids.has(id)) { this.derail(pw.q[0]); this.scene.remove(pw.root); pw.dispose(); this.pawns.delete(id); }
     const best = Math.min(...players.map((p) => p.place));
     const lead = players.filter((p) => p.place === best);
     for (const p of players) {
@@ -206,7 +206,24 @@ export class Board3D {
     return v;
   }
   step(pid, to) { const w = this.pawns.get(pid); if (w) { w.node = to; w.q.push({ k: 'hop', to }); } }
-  tele(pid, to, style) { const w = this.pawns.get(pid); if (w) { w.node = to; w.q.push({ k: style, to }); } }
+  tele(pid, to, style) {
+    const w = this.pawns.get(pid); if (!w) return;
+    const a = { k: style, to }, N = this.board.nodes;
+    if (style === 'coaster') { a.way = [w.node]; while (a.way.at(-1) !== to && a.way.length < 20) a.way.push(N[a.way.at(-1)].next[0]); }
+    w.node = to; w.q.push(a);
+  }
+  /** Gleise der Achterbahn: über den Weg gebaut, solange die Fahrt dauert. */
+  rails(a) {
+    const N = this.board.nodes, n = a.way.length - 1;
+    a.line = new THREE.CatmullRomCurve3(a.way.map((id, i) => { const f = i / n; return new THREE.Vector3(N[id].x, N[id].y + 0.2 + Math.sin(f * Math.PI) ** 0.6 * (1.5 + Math.abs(Math.sin(f * Math.PI * 2)) * 1.7), N[id].z); }));
+    const g = a.track = new THREE.Group(), side = (f, k) => { const p = a.line.getPoint(f), t = a.line.getTangent(f); return p.add(new THREE.Vector3(-t.z, 0, t.x).normalize().multiplyScalar(k)); };
+    const steel = lacquer({ color: '#e9e4da', roughness: 0.35 });
+    for (const k of [-0.24, 0.24]) g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: n * 5 + 1 }, (_, i) => side(i / (n * 5), k))), n * 10, 0.045, 6), steel));
+    const ties = new THREE.InstancedMesh(new THREE.BoxGeometry(0.56, 0.05, 0.08), lacquer({ color: '#c9333a' }), n * 5 + 1), d = new THREE.Object3D();
+    for (let i = 0; i <= n * 5; i++) { const f = i / (n * 5), t = a.line.getTangent(f); d.position.copy(a.line.getPoint(f)); d.position.y -= 0.05; d.rotation.set(0, Math.atan2(t.x, t.z), 0); d.updateMatrix(); ties.setMatrixAt(i, d.matrix); }
+    g.add(ties); a.car = prop('jahrmarkt/wagen'); g.add(a.car); this.scene.add(g);
+  }
+  derail(a) { if (!a?.track) return; this.scene.remove(a.track); a.track.traverse((o) => { if (o.isMesh && o !== a.car) { o.geometry.dispose(); o.material.dispose(); o.dispose?.(); } }); a.track = null; }
   setCrown(id) {
     const n = this.board.nodes[id];
     this.crownAt = id; this.crown.visible = true; this.crown.position.set(n.x, n.y, n.z); this.crownPop = 0;
@@ -257,7 +274,7 @@ export class Board3D {
       return;
     }
     if (!a.from) { a.from = r.position.clone(); a.t = 0; if (a.to !== undefined) { const nd = this.board.nodes[a.to]; a.goal = new THREE.Vector3(nd.x, nd.y + 0.16, nd.z); } else a.goal = this.slot(w, n); }
-    const dur = { hop: 0.3, catapult: 1.3, slide: 1.4, wave: 1.3 }[a.k] ?? 1.2;
+    const dur = { hop: 0.3, catapult: 1.3, slide: 1.4, wave: 1.3, coaster: 2.4 }[a.k] ?? 1.2;
     a.t += (dt / dur) * (w.q.length > 2 ? 1.6 : 1);
     const f = Math.min(1, a.t);
     if (a.k === 'hop') {
@@ -268,6 +285,11 @@ export class Board3D {
     } else if (a.k === 'slide' || a.k === 'wave') {
       const e = f * f * (3 - 2 * f); r.position.lerpVectors(a.from, a.goal, e); r.position.y += a.k === 'wave' ? Math.sin(f * Math.PI) * 1.2 : 0.1; w.body.rotation.z = Math.sin(f * 20) * 0.35;
       if (Math.random() < 0.5) this.burst.fire(r.position.x, r.position.y, r.position.z, { n: 2, colors: ['#fff', a.k === 'wave' ? '#8fdcf2' : '#e6f1ff'], v: 2, up: 3, size: 0.26, life: 0.7 });
+    } else if (a.k === 'coaster' && a.way.length > 1) {
+      if (!a.line) this.rails(a);
+      const e = f < 0.35 ? f * 0.7 : 0.245 + (f - 0.35) * 1.1615, p = a.line.getPoint(Math.min(1, e)), q = a.line.getTangent(Math.min(1, e));
+      a.car.position.copy(p); a.car.lookAt(p.clone().add(q)); r.position.copy(p); r.position.y += 0.28; w.body.rotation.z = -q.y * 0.25 * Math.sign(q.x || 1);
+      if (Math.random() < 0.3) this.burst.fire(p.x, p.y, p.z, { n: 1, colors: ['#ffe2a0', '#ff7a1a'], v: 1.5, up: 2, size: 0.1, life: 0.5 });
     } else if (a.k === 'warp') { // auflösen und am Ziel wieder zusammensetzen
       const down = f < 0.5, k = down ? 1 - f * 2 : (f - 0.5) * 2;
       r.position.copy(down ? a.from : a.goal); r.position.y += (1 - k) * 0.6; w.gone.value = 1.02 * (1 - k); w.hat.scale.setScalar(Math.max(0.01, k));
@@ -278,7 +300,7 @@ export class Board3D {
       r.position.copy(down ? a.from : a.goal); r.position.y -= (1 - k) * 1.2; r.scale.setScalar(Math.max(0.01, k));
       if (!down && !a.pop) { a.pop = true; this.burst.fire(a.goal.x, a.goal.y + 0.3, a.goal.z, { n: 16, colors: ['#8a5a36', '#6b4226'], v: 3 }); }
     }
-    if (f >= 1) { if (a.k === 'catapult') this.burst.wave(a.goal.x, a.goal.y + 0.05, a.goal.z, 2.4); w.gone.value = 0; w.hat.scale.setScalar(1); r.position.copy(a.goal); r.scale.setScalar(1); w.body.rotation.set(0, 0, 0); w.body.scale.set(1.12, 0.84, 1.12); w.q.shift(); }
+    if (f >= 1) { this.derail(a); if (a.k === 'catapult') this.burst.wave(a.goal.x, a.goal.y + 0.05, a.goal.z, 2.4); w.gone.value = 0; w.hat.scale.setScalar(1); r.position.copy(a.goal); r.scale.setScalar(1); w.body.rotation.set(0, 0, 0); w.body.scale.set(1.12, 0.84, 1.12); w.q.shift(); }
   }
 
   moveCamera(dt) {
