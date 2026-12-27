@@ -1,6 +1,7 @@
 // Gemeinsame 3D-Bühne: ein Renderer, wechselnde Szenen. Dazu Bausteine für Low-Poly-Modelle.
 import * as THREE from '/vendor/three.module.js';
 import { avatar, onAvatar, shade } from './art.js';
+import { vmat, goldMat, lambert, dissolve, outline, outlineMesh, tickShaders } from './shaders.js';
 import { colorHex } from '/shared/rules.js';
 
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -13,7 +14,7 @@ export class Stage {
     this.ratio = Math.min(devicePixelRatio || 1, 2);
     this.inset = { top: 0, bottom: 0, left: 0 };
     this.last = performance.now(); this.t = 0;
-    this.slow = 0;
+    this.slow = 0; this.tick = 0;
     this.resize();
     addEventListener('resize', () => this.resize());
     const loop = () => {
@@ -22,9 +23,12 @@ export class Stage {
       this.last = now;
       if (!this.view || this.paused) return;
       this.t += dt;
+      tickShaders(calm ? this.t * 0.25 : this.t);
       // Auf schwachen Handys die Auflösung senken, bis es flüssig läuft.
-      if (raw > 0.03 && raw < 0.5) { if (++this.slow > 60 && this.ratio > 1) { this.ratio = Math.max(1, this.ratio - 0.35); this.slow = 0; this.resize(); } } else this.slow = Math.max(0, this.slow - 0.5);
+      if (raw > 0.03 && raw < 0.5) { if (++this.slow > 60 && this.ratio > 1) { this.ratio = Math.max(1, this.ratio - 0.35); this.slow = 0; this.resize(); } else if (this.slow > 60) this.r.shadowMap.autoUpdate = false; } else this.slow = Math.max(0, this.slow - 0.5);
       this.view.update(dt, this.t);
+      // Reicht das nicht, werden die Schatten nur noch jedes dritte Bild neu berechnet.
+      if (!this.r.shadowMap.autoUpdate) this.r.shadowMap.needsUpdate = this.tick++ % 3 === 0;
       this.r.render(this.view.scene, this.view.camera);
     };
     loop();
@@ -67,6 +71,7 @@ export class Stage {
 export const geo = {
   box: new THREE.BoxGeometry(1, 1, 1),
   ball: new THREE.IcosahedronGeometry(1, 2),
+  ballLo: new THREE.IcosahedronGeometry(1, 1),
   rock: new THREE.IcosahedronGeometry(1, 0),
   cyl: new THREE.CylinderGeometry(1, 1, 1, 14),
   cylHi: new THREE.CylinderGeometry(1, 1, 1, 56),
@@ -83,9 +88,10 @@ export const part = (g, color, p = [0, 0, 0], s = 1, r = [0, 0, 0]) => ({ g, col
 
 /** Verschmilzt Teile zu einer Geometrie mit Eckpunktfarben (ein Zeichenaufruf pro Modell). */
 export function bake(parts) {
-  const pos = [], nor = [], clr = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), nm = new THREE.Matrix3(), v = new THREE.Vector3();
+  const pos = [], nor = [], clr = [], low = Math.min(...parts.map((t) => t.p[1] - t.s[1])), m = new THREE.Matrix4(), q = new THREE.Quaternion(), nm = new THREE.Matrix3(), v = new THREE.Vector3();
   for (const t of parts) {
-    const g = t.g.index ? t.g.toNonIndexed() : t.g;
+    // Kleine Kugeln brauchen keine 320 Dreiecke.
+    const src = t.g === geo.ball && Math.max(...t.s) < 0.32 ? geo.ballLo : t.g, g = src.index ? src.toNonIndexed() : src;
     m.compose(new THREE.Vector3(...t.p), q.setFromEuler(new THREE.Euler(...t.r)), new THREE.Vector3(...t.s));
     nm.getNormalMatrix(m);
     const P = g.attributes.position, N = g.attributes.normal;
@@ -93,7 +99,9 @@ export function bake(parts) {
     for (let i = 0; i < P.count; i++) {
       v.fromBufferAttribute(P, i).applyMatrix4(m); pos.push(v.x, v.y, v.z);
       v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z);
-      clr.push(col.r, col.g, col.b);
+      // Eingebackene Umgebungsverdeckung: am Fuß und an Unterseiten dunkler
+      const ao = (0.7 + 0.3 * Math.min(1, Math.max(0, (pos.at(-2) - low) / 0.7))) * (nor.at(-2) < -0.3 ? 0.86 : 1);
+      clr.push(col.r * ao, col.g * ao, col.b * ao);
     }
   }
   const out = new THREE.BufferGeometry();
@@ -102,15 +110,15 @@ export function bake(parts) {
   out.setAttribute('color', new THREE.Float32BufferAttribute(clr, 3));
   return out;
 }
-export const vmat = new THREE.MeshLambertMaterial({ vertexColors: true });
-export const mat = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
-export function model(parts, shadow = true) {
-  const m = new THREE.Mesh(bake(parts), vmat);
+export { vmat };
+export const mat = (c, o = {}) => lambert({ color: c, ...o });
+export function model(parts, shadow = true, material = vmat) {
+  const m = new THREE.Mesh(bake(parts), material);
   m.castShadow = shadow; m.receiveShadow = true;
   return m;
 }
-export function scatter(parts, places, shadow = true) {
-  const m = new THREE.InstancedMesh(bake(parts), vmat, places.length), d = new THREE.Object3D();
+export function scatter(parts, places, shadow = true, material = vmat) {
+  const m = new THREE.InstancedMesh(bake(parts), material, places.length), d = new THREE.Object3D();
   places.forEach((p, i) => { d.position.set(p.x, p.y, p.z); d.rotation.set(0, p.r || 0, 0); d.scale.setScalar(p.s || 1); d.updateMatrix(); m.setMatrixAt(i, d.matrix); });
   m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere();
   return m;
@@ -142,7 +150,7 @@ export function disposeScene(scene) {
   scene.traverse((o) => {
     if (o.geometry && !keep.has(o.geometry) && !o.geometry.shared) o.geometry.dispose();
     if (o.isInstancedMesh) o.dispose();
-    for (const m of [o.material].flat()) if (m && m !== vmat && !m.shared) { m.map?.dispose(); m.dispose(); }
+    for (const m of [o.material].flat()) if (m && !m.shared) { m.map?.dispose(); m.uniformsKarl?.uMap.value.dispose(); m.dispose(); }
   });
   scene.background?.dispose?.();
 }
@@ -158,7 +166,7 @@ export function crownParts(s = 1, y = 0) {
 }
 
 export function karlFigure() {
-  return model([
+  const m = model([
     part(geo.cone, '#9333ea', [0, 0.65, 0], [0.62, 1.4, 0.62]), part(geo.cyl, '#ffffff', [0, 0.08, 0], [0.64, 0.16, 0.64]),
     part(geo.ball, '#ffd2a6', [0, 1.45, 0], 0.42), part(geo.ball, '#c9542b', [0, 1.27, 0.13], [0.38, 0.36, 0.36]),
     part(geo.ball, '#ffd2a6', [0, 1.5, 0.12], [0.35, 0.26, 0.33]), part(geo.ball, '#f3a77b', [0, 1.45, 0.47], 0.09),
@@ -166,6 +174,8 @@ export function karlFigure() {
     part(geo.ball, '#9333ea', [-0.55, 1, 0.1], [0.16, 0.34, 0.16], [0, 0, -0.9]), part(geo.ball, '#9333ea', [0.55, 1, 0.1], [0.16, 0.34, 0.16], [0, 0, 0.9]),
     ...crownParts(0.95, 1.72),
   ]);
+  m.add(outlineMesh(outline(m.geometry, 0.04)));
+  return m;
 }
 
 // ---------- Spielfigur: Foto als Pappaufsteller auf einem Kegel ----------
@@ -173,8 +183,9 @@ const rimGeo = new THREE.CylinderGeometry(0.62, 0.62, 0.1, 40).rotateX(Math.PI /
 const faceGeo = new THREE.CircleGeometry(0.54, 40);
 const bodyGeo = new THREE.LatheGeometry([[0, 0], [0.5, 0], [0.52, 0.1], [0.44, 0.18], [0.26, 0.5], [0.2, 0.82], [0, 0.9]].map(([x, y]) => new THREE.Vector2(x, y)), 24);
 const ringGeo = new THREE.RingGeometry(0.62, 0.8, 32).rotateX(-Math.PI / 2);
-let hatGeo;
-for (const g of [rimGeo, faceGeo, bodyGeo, ringGeo]) g.shared = true;
+const bodyLine = outline(bodyGeo, 0.045);
+let hatGeo, hatLine;
+for (const g of [rimGeo, faceGeo, bodyGeo, ringGeo, bodyLine]) g.shared = true;
 
 export class Pawn {
   constructor(p, code, { mower = false } = {}) {
@@ -182,9 +193,10 @@ export class Pawn {
     this.root = new THREE.Group();
     this.body = new THREE.Group();
     this.root.add(this.body);
-    this.bodyMat = mat(colorHex(p.color));
+    this.gone = { value: 0 }; // 0 sichtbar, 1 aufgelöst
+    this.bodyMat = dissolve(new THREE.MeshLambertMaterial({ color: colorHex(p.color) }), this.gone);
     const base = new THREE.Mesh(bodyGeo, this.bodyMat);
-    base.castShadow = true;
+    base.castShadow = true; this.line = outlineMesh(bodyLine); base.add(this.line);
     if (mower) {
       const c = colorHex(p.color);
       this.cart = model([part(geo.box, c, [0, 0.32, 0.05], [0.85, 0.3, 1.1]), part(geo.box, shade(c, -0.3), [0, 0.5, 0.42], [0.6, 0.2, 0.3]),
@@ -194,14 +206,15 @@ export class Pawn {
     }
     this.head = new THREE.Group();
     this.head.position.y = mower ? 1.5 : 1.36;
-    const rim = new THREE.Mesh(rimGeo, new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#777777' }));
+    const rim = new THREE.Mesh(rimGeo, dissolve(new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#777777' }), this.gone));
     rim.castShadow = true;
     this.tex = new THREE.CanvasTexture(avatar(p, code).canvas);
     this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
-    this.face = new THREE.Mesh(faceGeo, new THREE.MeshBasicMaterial({ map: this.tex }));
+    this.face = new THREE.Mesh(faceGeo, dissolve(new THREE.MeshBasicMaterial({ map: this.tex }), this.gone));
     this.face.position.z = 0.056;
     hatGeo ??= Object.assign(bake(crownParts(0.8)), { shared: true });
-    this.hat = new THREE.Mesh(hatGeo, vmat);
+    hatLine ??= Object.assign(outline(hatGeo, 0.035), { shared: true });
+    this.hat = new THREE.Mesh(hatGeo, goldMat); this.hat.add(outlineMesh(hatLine));
     this.hat.position.set(0, 0.5, 0); this.hat.visible = false;
     this.head.add(rim, this.face, this.hat);
     this.body.add(base, this.head);
@@ -217,15 +230,18 @@ export class Pawn {
     this.head.quaternion.copy(camera.quaternion);
     const w = calm ? 0 : Math.sin(t * 2.4 + this.phase) * 0.05;
     this.head.rotateZ(w);
+    this.line.visible = this.gone.value < 0.05;
   }
   dispose() { this.off(); }
 }
 
-// ---------- Konfetti und Rauch ----------
+// ---------- Konfetti, Rauch und Druckwellen ----------
+const waveGeo = Object.assign(new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2), { shared: true });
 export class Burst {
   constructor(scene, n = 220) {
     this.n = n; this.i = 0; this.p = Array.from({ length: n }, () => ({ life: 0 }));
-    this.m = new THREE.InstancedMesh(geo.box, new THREE.MeshLambertMaterial(), n);
+    this.m = new THREE.InstancedMesh(geo.box, mat('#ffffff'), n);
+    this.rings = Array.from({ length: 5 }, () => { const r = new THREE.Mesh(waveGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })); r.visible = false; r.life = 0; scene.add(r); return r; });
     this.m.frustumCulled = false;
     this.d = new THREE.Object3D(); this.d.scale.setScalar(0);
     for (let i = 0; i < n; i++) { this.d.updateMatrix(); this.m.setMatrixAt(i, this.d.matrix); this.m.setColorAt(i, col.set('#fff')); }
@@ -239,7 +255,13 @@ export class Burst {
     }
     this.m.instanceColor.needsUpdate = true;
   }
+  /** Ring, der über den Boden läuft. */
+  wave(x, y, z, r = 2, color = '#ffffff') {
+    const w = this.rings.reduce((a, b) => (a.life < b.life ? a : b));
+    w.position.set(x, y, z); w.material.color.set(color); w.r = r; w.life = 1; w.visible = true;
+  }
   update(dt) {
+    for (const w of this.rings) if (w.visible) { w.life -= dt * 2.2; const f = 1 - Math.max(0, w.life); w.scale.setScalar(0.2 + w.r * (1 - (1 - f) ** 3)); w.material.opacity = 0.9 * (1 - f); w.visible = w.life > 0; }
     for (let i = 0; i < this.n; i++) {
       const p = this.p[i];
       if (p.life <= 0 && !p.on) continue;

@@ -1,6 +1,10 @@
 // Dekoration der Welten. Jede Funktion bekommt einen Bauplatz-Helfer und füllt die Szene.
 import * as THREE from '/vendor/three.module.js';
 import { geo, part, model, scatter } from './stage.js';
+import { windMat } from './shaders.js';
+
+/** Pflanzen, die sich im Wind bewegen */
+const plants = (parts, places, shadow = true) => scatter(parts, places, shadow, windMat);
 
 const { box, ball, rock, cyl, cone, cone4, cone7, torus } = geo;
 const PI = Math.PI;
@@ -10,6 +14,7 @@ const apple = [...tree, ...[[0.6, 1.4, 0.45], [-0.3, 1.5, 0.72], [0.1, 2.05, 0.6
 const bush = [part(ball, '#4aa83f', [0, 0.25, 0], [0.45, 0.4, 0.45]), part(ball, '#5cbd4d', [0.3, 0.2, 0.12], 0.28)];
 const flower = (c) => [part(cyl, '#3f9e3a', [0, 0.4, 0], [0.04, 0.8, 0.04]), part(cyl, c, [0, 0.85, 0.02], [0.25, 0.06, 0.25], [1.2, 0, 0]), part(cyl, '#6b3f1d', [0, 0.86, 0.06], [0.12, 0.06, 0.12], [1.2, 0, 0])];
 const pine = (snow) => [part(cyl, '#6f4a2c', [0, 0.25, 0], [0.14, 0.5, 0.14]), part(cone7, '#2c7a55', [0, 0.9, 0], [0.72, 1, 0.72]), part(cone7, snow ? '#f4f9ff' : '#338a60', [0, 1.4, 0], [0.55, 0.85, 0.55]), part(cone7, snow ? '#ffffff' : '#3b996b', [0, 1.85, 0], [0.36, 0.7, 0.36])];
+const tuft = (a, b) => [-0.16, -0.05, 0.07, 0.17].map((x, i) => part(cone4, i % 2 ? a : b, [x, 0.17, ((i * 7) % 3) * 0.07], [0.05, 0.42, 0.05], [0, 0, -x * 1.6]));
 const stone = (c) => [part(rock, c, [0, 0.12, 0], [0.42, 0.3, 0.36]), part(rock, c, [0.36, 0.05, 0.12], 0.18)];
 const gnome = [part(cone, '#2b6bf3', [0, 0.3, 0], [0.28, 0.65, 0.28]), part(ball, '#ffd2a6', [0, 0.66, 0], 0.19), part(ball, '#fff', [0, 0.56, 0.1], [0.17, 0.22, 0.13]), part(cone, '#ef3340', [0, 1, 0], [0.21, 0.55, 0.21])];
 
@@ -33,8 +38,9 @@ function flags(place, pts, h, colors) {
  */
 export const decorate = {
   garten({ scene, height, spots, anim }) {
-    scene.add(scatter(apple, spots(16, { tall: true, min: 1.7, lo: 0.8, hi: 1.25 })), scatter(bush, spots(26, { min: 1.3 })),
-      scatter(flower('#ffc21a'), spots(20, { min: 1.2 })), scatter(flower('#f0439b'), spots(16, { min: 1.2, lo: 0.6, hi: 0.9 })), scatter(gnome, spots(9, { min: 1.25, lo: 0.9, hi: 1.2, face: true })));
+    scene.add(plants(apple, spots(16, { tall: true, min: 1.7, lo: 0.8, hi: 1.25 })), plants(bush, spots(26, { min: 1.3 })),
+      plants(flower('#ffc21a'), spots(20, { min: 1.2 })), plants(flower('#f0439b'), spots(16, { min: 1.2, lo: 0.6, hi: 0.9 })), scatter(gnome, spots(9, { min: 1.25, lo: 0.9, hi: 1.2, face: true })));
+    scene.add(plants(tuft('#3f9e3a', '#a6e06a'), spots(110, { min: 1.15, lo: 0.8, hi: 1.5 }), false));
     // Gartenlaube
     const shed = model([part(box, '#e2574c', [0, 0.9, 0], [2.4, 1.8, 1.9]), part(cone4, '#5d4a72', [0, 2.35, 0], [2.1, 1.2, 1.8], [0, PI / 4, 0]), part(box, '#fff', [-0.55, 0.7, 0.96], [0.7, 1.3, 0.06]), part(box, '#9be0ff', [0.6, 1.05, 0.96], [0.7, 0.6, 0.06]), part(box, '#fff', [0.6, 0.7, 1.05], [0.85, 0.16, 0.22]), part(ball, '#f0439b', [0.4, 0.86, 1.08], 0.13), part(ball, '#ffc21a', [0.72, 0.86, 1.08], 0.13)]);
     shed.position.set(-5, height(-5, -2.5), -2.5); shed.rotation.y = 0.4;
@@ -50,7 +56,7 @@ export const decorate = {
   nordsee({ scene, height, spots, anim }) {
     const grass = [-0.2, -0.08, 0.05, 0.18, 0.28].map((x, i) => part(cone4, i % 2 ? '#7fae4a' : '#95c25a', [x, 0.28, (i % 3) * 0.08], [0.06, 0.65, 0.06], [0, 0, -x * 1.4]));
     const korb = (c) => [part(box, '#f4ead2', [0, 0.28, 0], [1, 0.56, 0.75]), part(box, c, [0, 0.62, 0.05], [0.86, 0.12, 0.62]), part(box, '#f4ead2', [0, 1, -0.3], [1, 1, 0.16], [-0.15, 0, 0]), part(cyl, c, [0, 1.42, -0.12], [0.42, 1, 0.42], [0, 0, PI / 2]), part(box, '#f4ead2', [-0.47, 0.85, 0], [0.07, 0.7, 0.6]), part(box, '#f4ead2', [0.47, 0.85, 0], [0.07, 0.7, 0.6])];
-    scene.add(scatter(grass, spots(60, { min: 1.2, lo: 0.8, hi: 1.5 })), scatter(korb('#ef3340'), spots(6, { tall: true, min: 1.7, face: true, lo: 0.9, hi: 1 })), scatter(korb('#2b6bf3'), spots(6, { tall: true, min: 1.7, face: true, lo: 0.9, hi: 1 })), scatter(stone('#8fa0a8'), spots(14, { min: 1.3 })));
+    scene.add(plants(grass, spots(60, { min: 1.2, lo: 0.8, hi: 1.5 })), scatter(korb('#ef3340'), spots(6, { tall: true, min: 1.7, face: true, lo: 0.9, hi: 1 })), scatter(korb('#2b6bf3'), spots(6, { tall: true, min: 1.7, face: true, lo: 0.9, hi: 1 })), scatter(stone('#8fa0a8'), spots(14, { min: 1.3 })));
     const lh = model([part(cyl, '#e9e2d0', [0, 0.2, 0], [1.1, 0.4, 1.1]), ...[0, 1, 2, 3, 4].map((i) => part(cyl, i % 2 ? '#fff' : '#ef3340', [0, 0.85 + i * 0.9, 0], [0.82 - i * 0.07, 0.9, 0.82 - i * 0.07])), part(cyl, '#2b2440', [0, 5, 0], [0.75, 0.12, 0.75]), part(cyl, '#ffe98a', [0, 5.4, 0], [0.42, 0.7, 0.42]), part(cone, '#ef3340', [0, 6, 0], [0.62, 0.6, 0.62])]);
     lh.position.set(8, height(8, 1.2), 1.2);
     const beam = new THREE.Mesh(new THREE.ConeGeometry(0.9, 7, 16, 1, true).rotateZ(PI / 2).translate(3.5, 0, 0), new THREE.MeshBasicMaterial({ color: '#fff3b0', transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }));
@@ -61,7 +67,8 @@ export const decorate = {
   },
 
   burg({ scene, height, spots, anim }) {
-    scene.add(scatter(tree, spots(18, { tall: true, min: 1.7, lo: 0.7, hi: 1.1, test: (x, z) => Math.hypot(x, z) > 6.5 })), scatter(bush, spots(20, { min: 1.3, test: (x, z) => Math.hypot(x, z) > 6 })), scatter(stone('#9a8aa8'), spots(12, { min: 1.3 })));
+    scene.add(plants(tree, spots(18, { tall: true, min: 1.7, lo: 0.7, hi: 1.1, test: (x, z) => Math.hypot(x, z) > 6.5 })), plants(bush, spots(20, { min: 1.3, test: (x, z) => Math.hypot(x, z) > 6 })), scatter(stone('#9a8aa8'), spots(12, { min: 1.3 })));
+    scene.add(plants(tuft('#4f7d3a', '#93b95c'), spots(90, { min: 1.15, lo: 0.8, hi: 1.5, test: (x, z) => Math.hypot(x, z) > 5.5 }), false));
     const S = '#b9abc8', D = '#94849f', y = height(3.4, 0) - 0.3, parts = [];
     for (const [x, z, h, c] of [[-3.6, 3, 4, '#ef3340'], [3.6, 3, 4, '#ef3340'], [-3.6, -3.4, 5, '#2b6bf3'], [3.6, -3.4, 5, '#2b6bf3']]) {
       parts.push(part(cyl, S, [x, h / 2, z], [0.95, h, 0.95]), part(cyl, D, [x, h, z], [1.1, 0.35, 1.1]), part(cone, c, [x, h + 1, z], [1.15, 1.8, 1.15]), part(box, '#ffd35c', [x, h * 0.62, z + 0.93], [0.24, 0.5, 0.08]), part(cyl, '#fff', [x, h + 2.2, z], [0.04, 0.8, 0.04]), part(box, '#ffc21a', [x + 0.28, h + 2.4, z], [0.5, 0.3, 0.04]));
@@ -82,7 +89,8 @@ export const decorate = {
   },
 
   alpen({ scene, height, spots, anim, board }) {
-    scene.add(scatter(pine(true), spots(30, { tall: true, min: 1.5, lo: 0.8, hi: 1.3, test: (x, z) => height(x, z) > 1.6 })), scatter(pine(false), spots(30, { tall: true, min: 1.5, lo: 0.8, hi: 1.3, test: (x, z) => height(x, z) <= 1.6 })), scatter(stone('#8a93aa'), spots(16, { min: 1.3 })));
+    scene.add(plants(pine(true), spots(30, { tall: true, min: 1.5, lo: 0.8, hi: 1.3, test: (x, z) => height(x, z) > 1.6 })), plants(pine(false), spots(30, { tall: true, min: 1.5, lo: 0.8, hi: 1.3, test: (x, z) => height(x, z) <= 1.6 })), scatter(stone('#8a93aa'), spots(16, { min: 1.3 })));
+    scene.add(plants(tuft('#4d9155', '#a5d68c'), spots(70, { min: 1.15, lo: 0.8, hi: 1.4, test: (x, z) => height(x, z) < 1.3 }), false));
     const kuh = [part(box, '#fff', [0, 0.55, 0], [0.5, 0.45, 0.85]), part(box, '#5b3a22', [0.1, 0.6, 0.15], [0.42, 0.38, 0.32]), part(box, '#fff', [0, 0.8, 0.55], [0.32, 0.34, 0.34]), part(box, '#ff9db0', [0, 0.72, 0.74], [0.28, 0.16, 0.06]), ...[[-0.17, 0.3], [0.17, 0.3], [-0.17, -0.3], [0.17, -0.3]].map(([x, z]) => part(box, '#5b3a22', [x, 0.18, z], [0.12, 0.36, 0.12]))];
     scene.add(scatter(kuh, spots(6, { min: 1.4, lo: 0.9, hi: 1.05, test: (x, z) => height(x, z) < 1.3 })));
     const hut = model([part(box, '#a06a3e', [0, 0.7, 0], [2.3, 1.4, 1.8]), part(box, '#fff', [0, 0.25, 0], [2.4, 0.5, 1.9]), part(box, '#5c3a22', [-0.68, 1.75, 0], [1.9, 0.14, 2.3], [0, 0, 0.6]), part(box, '#5c3a22', [0.68, 1.75, 0], [1.9, 0.14, 2.3], [0, 0, -0.6]), part(box, '#ffffff', [-0.7, 1.88, 0], [1.6, 0.12, 2.1], [0, 0, 0.6]), part(box, '#ffffff', [0.7, 1.88, 0], [1.6, 0.12, 2.1], [0, 0, -0.6]), part(box, '#5c3a22', [0, 0.65, 0.93], [0.5, 1, 0.06]), part(box, '#ffe07a', [-0.75, 0.85, 0.93], [0.45, 0.45, 0.06]), part(box, '#ffe07a', [0.75, 0.85, 0.93], [0.45, 0.45, 0.06])]);

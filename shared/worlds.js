@@ -13,7 +13,8 @@ export const WORLDS = [
     ui: { main: '#2f9e44', deep: '#14532d', soft: '#d8f5c8' },
     sky: ['#58b7f0', '#d9f3c4'],
     ground: '#74c947', high: '#8fd95a', side: '#9a6238',
-    sea: { color: '#4aa84f', y: -1.5 },
+    trail: '#d9bd84',
+    sea: { kind: 'fields', colors: ['#5fb04a', '#86c653', '#dcc65c', '#9a7a4c'], y: -1.5 },
     path: '#f3dfae',
     drop: 2.6, noise: 0.25,
     loop: {
@@ -34,7 +35,8 @@ export const WORLDS = [
     ui: { main: '#0f7fa8', deep: '#0b3c57', soft: '#d3effa' },
     sky: ['#4fa9dc', '#eaf7f3'],
     ground: '#f1d391', high: '#a9cf6b', side: '#d9ad63',
-    sea: { color: '#2f97bd', y: -0.42, flood: 0.12 },
+    trail: '#e3bd78',
+    sea: { kind: 'water', colors: ['#5fd3cf', '#1f86bd', '#bdf2ef'], y: -0.42, flood: 0.12 },
     path: '#fff3cf',
     drop: 2.4, noise: 0.2,
     loop: {
@@ -55,7 +57,8 @@ export const WORLDS = [
     ui: { main: '#c2410c', deep: '#43206b', soft: '#ffe3cf' },
     sky: ['#4a3796', '#ffa56b'],
     ground: '#6d9a4c', high: '#88ab58', side: '#7b6a86',
-    sea: { color: '#3c62a8', y: -1.0 },
+    trail: '#b59c7c',
+    sea: { kind: 'water', colors: ['#5d8fc4', '#36498f', '#f7b58c'], y: -1.0 },
     path: '#d8cfe0',
     drop: 3.2, noise: 0.3,
     loop: {
@@ -76,7 +79,8 @@ export const WORLDS = [
     ui: { main: '#3565d8', deep: '#1c2f6b', soft: '#e2ecff' },
     sky: ['#4c97ee', '#f3f8ff'],
     ground: '#8fc07a', high: '#ffffff', side: '#7e8ba6', snowAt: 1.7,
-    sea: { color: '#4c8f68', y: -1.2 },
+    trail: '#cdb48e',
+    sea: { kind: 'clouds', colors: ['#bcd6f5', '#86aee0', '#e4effc'], y: -1.2 },
     path: '#e8d6ba',
     drop: 3.4, noise: 0.35,
     loop: {

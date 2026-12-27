@@ -4,6 +4,7 @@ import { buildBoard } from '/shared/worlds.js';
 import { rng } from '/shared/rules.js';
 import { geo, part, model, bake, vmat, mat, sky, lights, disposeScene, crownParts, karlFigure, Pawn, Burst, calm } from './stage.js';
 import { decorate } from './props.js';
+import { terrainMat, heightMap, surroundings, nebula, beam, goldMat, outline, outlineMesh } from './shaders.js';
 import { INK } from './art.js';
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -34,17 +35,17 @@ export class Board3D {
     this.scene = new THREE.Scene();
     this.scene.background = sky(...w.sky);
     if (w.ground) this.scene.fog = new THREE.Fog(w.sky[1], 38, 80);
-    this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 140);
+    this.camera = new THREE.PerspectiveCamera(42, 1, 1, 330);
     lights(this.scene, { dark: worldId === 'weltraum', warm: worldId === 'burg', span: 19 });
     this.anim = []; this.pawns = new Map(); this.t = 0;
     this.rand = rng(worldId.length * 977 + 13);
-    if (w.ground) this.terrain();
+    if (w.ground) this.terrain(); else this.scene.add(nebula());
     this.tiles();
     decorate[worldId]({ scene: this.scene, rand: this.rand, height: (x, z) => this.height(x, z), spots: (n, o) => this.spots(n, o), anim: this.anim, board: this.board });
     this.crown = new THREE.Group();
-    this.crownM = new THREE.Mesh(bake(crownParts(1.7)), vmat); this.crownM.castShadow = true;
+    this.crownM = new THREE.Mesh(bake(crownParts(1.7)), goldMat); this.crownM.castShadow = true; this.crownM.add(outlineMesh(outline(this.crownM.geometry, 0.05)));
     this.karl = karlFigure(); this.karl.scale.setScalar(0.95);
-    this.halo = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 5, 24, 1, true).translate(0, 2.5, 0), new THREE.MeshBasicMaterial({ color: '#fff1a8', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
+    this.halo = beam();
     this.crown.add(this.crownM, this.karl, this.halo); this.crown.visible = false;
     this.scene.add(this.crown);
     this.burst = new Burst(this.scene);
@@ -53,7 +54,9 @@ export class Board3D {
   }
 
   // ---------- Gelände ----------
-  height(x, z) {
+  height(x, z) { return this.probe(x, z).y; }
+  /** Höhe und Abstand zum Weg an einer Stelle. */
+  probe(x, z) {
     // Gewichtete Höhe der nächsten Wegpunkte, zum Rand hin fällt die Insel ab.
     let sw = 0, sy = 0, dmin = 1e9;
     for (const p of this.pathPts()) {
@@ -63,7 +66,10 @@ export class Board3D {
     const d = Math.sqrt(dmin), y = sy / sw;
     const inside = this.isInside(x, z);
     const n = (Math.sin(x * 0.9 + z * 0.5) + Math.sin(z * 1.1 - x * 0.4)) * 0.5 * this.w.noise * smooth(1.2, 3, d);
-    return y - 0.09 + n - (inside ? 0 : smooth(1.6, 4.2, d) * (this.w.drop + Math.max(0, y)));
+    let h = y - 0.09 + n - (inside ? 0 : smooth(1.6, 4.2, d) * (this.w.drop + Math.max(0, y)));
+    // Unter einem Feld bleibt der Boden flach, damit er am Hang nicht durch die Scheibe stößt.
+    for (const q of this.board.nodes) { const e = Math.hypot(q.x - x, q.z - z); if (e < 2) h = Math.min(h, q.y - 0.09 + Math.max(0, e - 1.35) * 1.4); }
+    return { y: h, d };
   }
   pathPts() {
     if (!this._pp) { this._pp = []; for (const c of this.board.curves) for (let i = 0; i < c.length; i += 5) this._pp.push(c[i]); }
@@ -80,7 +86,9 @@ export class Board3D {
   terrain() {
     const w = this.w, W = 46, D = 40, nx = 104, nz = 90;
     const g = new THREE.PlaneGeometry(W, D, nx, nz).rotateX(-Math.PI / 2), P = g.attributes.position;
-    for (let i = 0; i < P.count; i++) P.setY(i, this.height(P.getX(i), P.getZ(i)));
+    const path = new Float32Array(P.count), hs = new Float32Array(P.count);
+    for (let i = 0; i < P.count; i++) { const q = this.probe(P.getX(i), P.getZ(i)); P.setY(i, q.y); hs[i] = q.y; path[i] = q.d; }
+    g.setAttribute('aPath', new THREE.BufferAttribute(path, 1));
     const f = g.toNonIndexed(); f.computeVertexNormals();
     const Q = f.attributes.position, N = f.attributes.normal, C = new Float32Array(Q.count * 3), c = new THREE.Color();
     const G = new THREE.Color(w.ground), H = new THREE.Color(w.high), S = new THREE.Color(w.side);
@@ -93,11 +101,10 @@ export class Board3D {
       for (let k = 0; k < 3; k++) c.toArray(C, (i + k) * 3);
     }
     f.setAttribute('color', new THREE.BufferAttribute(C, 3));
-    const m = new THREE.Mesh(f, new THREE.MeshLambertMaterial({ vertexColors: true })); m.receiveShadow = true;
+    const m = new THREE.Mesh(f, terrainMat(w)); m.receiveShadow = true;
     this.scene.add(m); g.dispose();
-    const watery = w.id === 'nordsee' || w.id === 'burg';
-    this.sea = new THREE.Mesh(new THREE.CircleGeometry(90, 48).rotateX(-Math.PI / 2), mat(w.sea.color, watery ? { transparent: true, opacity: 0.86 } : {}));
-    this.sea.position.y = w.sea.y; this.sea.receiveShadow = !watery; this.seaTo = w.sea.y;
+    const watery = w.sea.kind === 'water';
+    this.sea = surroundings(w, heightMap(hs, nx + 1, nz + 1, W, D)); this.seaTo = w.sea.y;
     this.scene.add(this.sea);
     if (watery) this.anim.push((dt, t) => { this.sea.position.y += (this.seaTo + Math.sin(t * 0.9) * 0.05 - this.sea.position.y) * Math.min(1, dt * 1.4); });
   }
@@ -258,13 +265,17 @@ export class Board3D {
     } else if (a.k === 'slide' || a.k === 'wave') {
       const e = f * f * (3 - 2 * f); r.position.lerpVectors(a.from, a.goal, e); r.position.y += a.k === 'wave' ? Math.sin(f * Math.PI) * 1.2 : 0.1; w.body.rotation.z = Math.sin(f * 20) * 0.35;
       if (Math.random() < 0.5) this.burst.fire(r.position.x, r.position.y, r.position.z, { n: 2, colors: ['#fff', a.k === 'wave' ? '#8fdcf2' : '#e6f1ff'], v: 2, up: 3, size: 0.26, life: 0.7 });
-    } else { // Tunnel und Warp: schrumpfen, versetzen, wachsen
+    } else if (a.k === 'warp') { // auflösen und am Ziel wieder zusammensetzen
       const down = f < 0.5, k = down ? 1 - f * 2 : (f - 0.5) * 2;
-      r.position.copy(down ? a.from : a.goal); if (a.k === 'tunnel') r.position.y -= (1 - k) * 1.2; else w.body.rotation.y = f * 18;
-      r.scale.setScalar(Math.max(0.01, k));
-      if (!down && !a.pop) { a.pop = true; this.burst.fire(a.goal.x, a.goal.y + 0.3, a.goal.z, { n: 16, colors: a.k === 'tunnel' ? ['#8a5a36', '#6b4226'] : ['#8ff0e4', '#fff', '#c084fc'], v: 3 }); }
+      r.position.copy(down ? a.from : a.goal); r.position.y += (1 - k) * 0.6; w.gone.value = 1.02 * (1 - k); w.hat.scale.setScalar(Math.max(0.01, k));
+      if (!a.pre) { a.pre = true; this.burst.wave(a.from.x, a.from.y + 0.05, a.from.z, 1.8, '#8ff0e4'); }
+      if (!down && !a.pop) { a.pop = true; this.burst.wave(a.goal.x, a.goal.y + 0.05, a.goal.z, 1.8, '#8ff0e4'); this.burst.fire(a.goal.x, a.goal.y + 0.3, a.goal.z, { n: 16, colors: ['#8ff0e4', '#fff', '#c084fc'], v: 3 }); }
+    } else { // Tunnel: im Boden verschwinden und anderswo auftauchen
+      const down = f < 0.5, k = down ? 1 - f * 2 : (f - 0.5) * 2;
+      r.position.copy(down ? a.from : a.goal); r.position.y -= (1 - k) * 1.2; r.scale.setScalar(Math.max(0.01, k));
+      if (!down && !a.pop) { a.pop = true; this.burst.fire(a.goal.x, a.goal.y + 0.3, a.goal.z, { n: 16, colors: ['#8a5a36', '#6b4226'], v: 3 }); }
     }
-    if (f >= 1) { r.position.copy(a.goal); r.scale.setScalar(1); w.body.rotation.set(0, 0, 0); w.body.scale.set(1.12, 0.84, 1.12); w.q.shift(); }
+    if (f >= 1) { if (a.k === 'catapult') this.burst.wave(a.goal.x, a.goal.y + 0.05, a.goal.z, 2.4); w.gone.value = 0; w.hat.scale.setScalar(1); r.position.copy(a.goal); r.scale.setScalar(1); w.body.rotation.set(0, 0, 0); w.body.scale.set(1.12, 0.84, 1.12); w.q.shift(); }
   }
 
   moveCamera(dt) {
@@ -278,7 +289,10 @@ export class Board3D {
     let tx, ty, tz, d = 11 + 4.6 / narrow;
     const nd = this.focus !== null && this.focus !== undefined ? this.board.nodes[this.focus] : null;
     const w = this.pawns.get(this.active);
-    if (this.over) { tx = 0; ty = 0; tz = 0; d = 26 + 17 / narrow; } else if (nd) { tx = nd.x; ty = nd.y + 1; tz = nd.z; } else if (w) { tx = w.root.position.x; ty = Math.min(w.root.position.y, 7) + 1; tz = w.root.position.z; } else { tx = 0; ty = 0; tz = 0; d *= 1.6; }
+    if (this.over) { // ganze Insel samt Karl ins Bild
+      const xs = this.board.nodes.map((n) => n.x), lo = Math.min(...xs) - 2.6, hi = Math.max(...xs) + 3.4;
+      tx = (lo + hi) / 2; ty = 0; tz = 0; d = Math.max(40, (hi - lo) / 2 / (0.384 * Math.max(0.42, this.port || 1)) * 0.98);
+    } else if (nd) { tx = nd.x; ty = nd.y + 1; tz = nd.z; } else if (w) { tx = w.root.position.x; ty = Math.min(w.root.position.y, 7) + 1; tz = w.root.position.z; } else { tx = 0; ty = 0; tz = 0; d *= 1.6; }
     if (c.pan) { this.panT -= dt; if (this.panT <= 0) c.pan = null; else { tx = c.pan.x; tz = c.pan.z; } }
     d *= this.fullK || 1;
     if (this.cut !== false) { this.cut = false; Object.assign(c, { x: 0, y: 0, z: 0, d: d * 2 }); }
@@ -289,7 +303,7 @@ export class Board3D {
     cam.lookAt(c.x, c.y, c.z);
     this.haze(c.d);
   }
-  haze(d) { const f = this.scene.fog; if (f) { f.near = d * 1.1 + 14; f.far = d * 1.6 + 48; } }
+  haze(d) { const f = this.scene.fog; if (f) { f.near = d * 1.1 + 14; f.far = d * 1.6 + 48; } this.sea?.material.uniformsKarl.uFog.value.set(d * 1.25 + 14, d * 2.6 + 80); }
 
   dispose() { for (const w of this.pawns.values()) w.dispose(); disposeScene(this.scene); }
 }

@@ -116,11 +116,11 @@ Ein bestimmtes Minispiel nach jeder Runde: `KARL_MINIGAME=slalom npm run dev`
 ```
 server/   HTTP und WebSocket (index.js), Spielablauf (room.js), Echtzeit-Minispiele (arena.js)
 shared/   Welten (worlds.js) und Spielregeln (rules.js), von Server und Browser genutzt
-public/   Oberfläche: 3D-Brett (board3d.js), Arena (arena3d.js), Solo-Minispiele (games.js)
+public/   Oberfläche: 3D-Brett (board3d.js), Arena (arena3d.js), Shader (shaders.js), Solo-Minispiele (games.js)
 test/     Automatische Tests
 ```
 
-- **Neue Welt:** Eintrag in `shared/worlds.js`, Dekoration in `public/js/props.js`, Ereignis in `event()` in `server/room.js`, Musik in `public/js/sound.js`.
+- **Neue Welt:** Eintrag in `shared/worlds.js` (samt Umgebung `sea`: `water`, `fields` oder `clouds`), Dekoration in `public/js/props.js`, Ereignis in `event()` in `server/room.js`, Musik in `public/js/sound.js`.
 - **Neues Solo-Minispiel:** Eintrag in `MINIGAMES` in `shared/rules.js`, Spiel in `public/js/games.js`, Bild in `gameArt` in `public/js/art.js`, Computergegner in `botSolo()` in `server/room.js`.
 
 ## Lizenz
