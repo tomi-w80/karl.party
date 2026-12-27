@@ -154,3 +154,25 @@ test('wer mitten im Minispiel geht, hält die anderen nicht auf', { timeout: 100
   assert.deepEqual(r.mg.results.map((x) => [x.pid, x.place, x.prize]), [[a.id, 1, 10], [b.id, 2, 0]]);
   await over; r.destroy();
 });
+
+test('Impressum und Datenschutz zeigen die Angaben des Betreibers', async () => {
+  const run = async (operator, f) => { const app = createApp({ operator }); await new Promise((r) => app.server.listen(0, r)); try { await f(`http://localhost:${app.server.address().port}`); } finally { app.close(); } };
+  const o = { name: 'Erika <Muster>', adresse: 'Weg 1|12345 Ort', email: 'e@example.org' };
+  await run(o, async (u) => {
+    for (const p of ['/impressum', '/datenschutz', '/impressum/']) {
+      const r = await fetch(u + p), t = await r.text();
+      assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /text\/html/);
+      assert.ok(t.includes('Erika &lt;Muster&gt;') && t.includes('Weg 1<br>12345 Ort') && !t.includes('class="todo"'));
+      assert.ok(!/undefined|null/.test(t));
+    }
+  });
+  await run({}, async (u) => assert.ok((await (await fetch(`${u}/impressum`)).text()).includes('class="todo"')));
+});
+
+test('wer die Partie verlässt, nimmt sein Foto mit', () => {
+  const room = new Room('FOTO', { speed: 1 }), a = room.addPlayer({ name: 'A' }).player, b = room.addPlayer({ name: 'B' }).player;
+  room.phase = 'board'; room.setAvatar(a.id, Buffer.from('x'), 'image/png'); room.setAvatar(b.id, Buffer.from('y'), 'image/png');
+  room.removePlayer(a.id);
+  assert.equal(room.avatars.has(a.id), false); assert.equal(room.player(a.id).av, 0); assert.ok(room.avatars.has(b.id));
+  room.destroy();
+});

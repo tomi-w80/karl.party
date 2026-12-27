@@ -143,7 +143,8 @@ export class Room {
       this.players = this.players.filter((q) => q !== p);
       this.avatars.delete(pid);
     } else {
-      // Mitten im Spiel übernimmt der Computer.
+      // Mitten im Spiel übernimmt der Computer. Das Foto geht mit dem Menschen.
+      this.setAvatar(pid, null);
       p.bot = true; p.online = false; p.token = randomBytes(16).toString('hex');
       if (this.prompt?.pid === pid) this.rush(1200);
       if (this.mg?.live?.[pid]) this.mg.live[pid].done = true;

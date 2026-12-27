@@ -8,6 +8,16 @@ services:
     ports:
       # Links der Port auf deinem Server, zum Beispiel "8080:3000"
       - "${KARL_PORT:-3000}:3000"
+    environment:
+      # Angaben für Impressum und Datenschutz, werden aus der Datei .env gelesen
+      KARL_NAME: ${KARL_NAME:-}
+      KARL_ADRESSE: ${KARL_ADRESSE:-}
+      KARL_EMAIL: ${KARL_EMAIL:-}
+      KARL_TELEFON: ${KARL_TELEFON:-}
+      KARL_PROJEKT: ${KARL_PROJEKT:-}
+      KARL_LOGS: ${KARL_LOGS:-}
+      KARL_BEHOERDE: ${KARL_BEHOERDE:-}
+      KARL_STAND: ${KARL_STAND:-}
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

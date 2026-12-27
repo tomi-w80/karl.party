@@ -141,9 +141,10 @@ function home() {
       joinError && joinError !== 'running' && h('p.warn', { role: 'alert' }, joinError),
       joinError === 'running' ? h('div.stack', null, h('p.warn', null, `In Raum ${wantCode} läuft schon eine Partie. Schau zu und steig danach ein.`), h('button.btn.big', { onclick: () => net.send({ t: 'watch', code: wantCode }) }, 'Zuschauen'), h('button.link', { onclick: () => { joinError = ''; wantCode = ''; history.replaceState(null, '', '/'); render(); } }, 'Anderer Raum'))
         : urlCode && wantCode === urlCode ? [h('div.row.joinrow', null, code, joinBtn), h('button.link', { onclick: () => enter({ t: 'create' }) }, 'Lieber einen eigenen Raum öffnen')]
-          : [h('button.btn.big', { onclick: () => enter({ t: 'create' }) }, 'Neuen Raum öffnen'), h('div.row.joinrow', null, code, joinBtn)])];
+          : [h('button.btn.big', { onclick: () => enter({ t: 'create' }) }, 'Neuen Raum öffnen'), h('div.row.joinrow', null, code, joinBtn)], legal())];
   });
 }
+const legal = () => h('p.legal', null, h('a', { href: '/impressum', target: '_blank', rel: 'noopener' }, 'Impressum'), h('a', { href: '/datenschutz', target: '_blank', rel: 'noopener' }, 'Datenschutz'));
 function logo() {
   const cols = ['#ef3340', '#ffc21a', '#1fc78a', '#2b9cf3', '#ff7a1a', '#f0439b', '#9333ea', '#ffc21a', '#ef3340'], tilt = [-7, 4, -3, 6, -5, 3, -6, 4, 8]; let i = 0;
   const word = (s) => h('span.word', null, [...s].map((c) => { const k = i++; return h('b', { style: { '--c': cols[k], '--r': `${tilt[k]}deg`, '--d': `${k * 60}ms` } }, c, k === 0 && h('i', { html: icon.krone })); }));
@@ -256,7 +257,7 @@ function menu() {
   const close = sheet('Pause? Gibt’s nicht.', h('div.stack', null, b(soundOn() ? 'Ton ausschalten' : 'Ton einschalten', () => { setSound(!soundOn()); if (soundOn()) sfx('coin'); }),
     me && b('Mein Foto ändern', () => editProfile(me)), b('Leute einladen und zuschauen lassen', () => invite(`${location.origin}/${S.code}`)), b('So wird gespielt', help),
     isHost() && S.phase !== 'lobby' && b('Partie abbrechen, zurück zur Lobby', () => { const c2 = sheet('Partie wirklich abbrechen?', h('div.stack', null, h('p', null, 'Der Spielstand geht verloren. Alle landen wieder in der Lobby.'), h('button.btn.big', { onclick: () => { c2(); net.send({ t: 'tolobby' }); } }, 'Partie abbrechen'), h('button.btn.alt.big', { onclick: () => c2() }, 'Weiterspielen'))); }, '.danger'),
-    b(me ? 'Raum verlassen' : 'Nicht mehr zuschauen', leave, '.danger')));
+    b(me ? 'Raum verlassen' : 'Nicht mehr zuschauen', leave, '.danger'), legal()));
 }
 
 

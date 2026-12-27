@@ -69,6 +69,18 @@ Selfies funktionieren auch ohne HTTPS, weil das Handy seine eigene Kamera-App ö
 | `PORT` | `3000` | Port, auf dem der Node-Server lauscht |
 | `MAX_ROOMS` | `100` | So viele Räume dürfen gleichzeitig offen sein |
 
+### Impressum und Datenschutz
+
+Die Seiten `/impressum` und `/datenschutz` sind fertig und von der Startseite verlinkt. Deine Angaben stehen nicht im Repo, sondern in einer Datei `.env` neben der `docker-compose.yml`:
+
+```bash
+cp .env.example .env
+nano .env
+docker compose up -d
+```
+
+Der Datenschutztext beschreibt, was dieses Programm tut. Änderst du das Programm oder speichert dein Server mehr, passe `server/legal.js` oder die `.env` an.
+
 ## So wird gespielt
 
 1. Einer öffnet einen Raum. Die anderen scannen den QR-Code oder geben den vierstelligen Code ein.
@@ -114,7 +126,7 @@ npm test
 Ein bestimmtes Minispiel nach jeder Runde: `KARL_MINIGAME=slalom npm run dev`
 
 ```
-server/   HTTP und WebSocket (index.js), Spielablauf (room.js), Echtzeit-Minispiele (arena.js)
+server/   HTTP und WebSocket (index.js), Spielablauf (room.js), Echtzeit-Minispiele (arena.js), Impressum und Datenschutz (legal.js)
 shared/   Welten (worlds.js) und Spielregeln (rules.js), von Server und Browser genutzt
 public/   Oberfläche: 3D-Brett (board3d.js), Arena (arena3d.js), Shader (shaders.js), Solo-Minispiele (games.js)
           models/ enthält die fertigen 3D-Modelle und Materialien

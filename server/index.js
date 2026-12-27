@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Room } from './room.js';
+import { legalPages } from './legal.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const gz = promisify(gzip);
@@ -60,8 +61,8 @@ function sniff(b) {
   return null;
 }
 
-export function createApp({ speed = 1 } = {}) {
-  const rooms = new Map();
+export function createApp({ speed = 1, operator } = {}) {
+  const rooms = new Map(), legal = legalPages(operator);
 
   const newCode = () => {
     const abc = 'ABCDEFGHKLMNPRSTUVWXYZ';
@@ -103,6 +104,8 @@ export function createApp({ speed = 1 } = {}) {
       }
 
       if (req.method !== 'GET' && req.method !== 'HEAD') return fail(405, 'Nicht erlaubt');
+      const text = legal.get(url.replace(/\/$/, ''));
+      if (text) { res.writeHead(200, { ...head, 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-cache', 'Content-Security-Policy': CSP }); return res.end(req.method === 'HEAD' ? undefined : text); }
       const abs = resolvePath(url);
       if (!abs) return fail(404, 'Nicht gefunden');
       let f;
